@@ -79,22 +79,9 @@ class WorkspaceContext
                 // Legacy aliases
                 $request->attributes->set('workspace', $workspace);
                 $request->attributes->set('user_role', $workspace->getUserRole($user));
-                
-                // Log workspace context for debugging
-                \Log::info('Workspace context set', [
-                    'user_id' => $user->id,
-                    'workspace_id' => $workspace->id,
-                    'workspace_name' => $workspace->name,
-                    'user_role' => $workspace->getUserRole($user),
-                    'session_workspace_id' => session('current_workspace_id')
-                ]);
             } else {
                 // Invalid workspace - clear session
                 session()->forget('current_workspace_id');
-                \Log::warning('Invalid workspace in session, cleared', [
-                    'user_id' => $user->id,
-                    'invalid_workspace_id' => $workspaceId
-                ]);
             }
         }
 

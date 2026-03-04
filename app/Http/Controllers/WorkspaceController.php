@@ -624,6 +624,7 @@ class WorkspaceController extends Controller
         $freelancerProfile = \App\Models\FreelancerProfile::where('user_id', $user->id)->first();
         if ($freelancerProfile) {
             $freelancerProfile->recalculateProjectsCount();
+            $freelancerProfile->recalculateCollaborationsCount();
         }
 
         // Clear current workspace session if it was the deleted workspace

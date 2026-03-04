@@ -1,12 +1,17 @@
 import { Head, Link, usePage, router } from '@inertiajs/react';
 import { useState, useRef, useEffect } from 'react';
-import MarketplaceLayout from '@/Layouts/MarketplaceLayout';
-import ChatBubble from '@/Components/Marketplace/ChatBubble';
-import StartProjectModal from '@/components/Marketplace/StartProjectModal';
-import { useProfile } from '@/Context/ProfileContext';
+import MarketplaceLayout from '@/layouts/MarketplaceLayout';
+import ChatBubble from '@/components/Marketplace/ChatBubble';
+import { useProfile } from '@/context/ProfileContext';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Send, Paperclip, Rocket, Lock, Trash2, Mic, Square, X } from 'lucide-react';
+import { ArrowLeft, Send, Paperclip, Rocket, Lock, Trash2, Mic, Square, X, Briefcase } from 'lucide-react';
 import axios from 'axios';
+
+const formatTime = (seconds) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+};
 
 export default function ChatPage({ chat, messages: initialMessages, currentUserId }) {
     const { auth } = usePage().props;
@@ -15,7 +20,6 @@ export default function ChatPage({ chat, messages: initialMessages, currentUserI
     const [newMessage, setNewMessage] = useState('');
     const [sending, setSending] = useState(false);
     const [uploading, setUploading] = useState(false);
-    const [showStartProject, setShowStartProject] = useState(false);
     const { openProfile } = useProfile();
     const [isRecording, setIsRecording] = useState(false);
     const [recordingTime, setRecordingTime] = useState(0);
@@ -26,9 +30,7 @@ export default function ChatPage({ chat, messages: initialMessages, currentUserI
     const mediaRecorderRef = useRef(null);
     const recordingIntervalRef = useRef(null);
 
-    const openProfileDrawer = (userId) => {
-        openProfile(userId);
-    };
+    const openProfileDrawer = (userId) => openProfile(userId);
 
     const deleteWorkspace = () => {
         if (!chat.workspace) return;
@@ -49,10 +51,10 @@ export default function ChatPage({ chat, messages: initialMessages, currentUserI
 
     const deleteChat = () => {
         if (confirm('Are you sure you want to delete this chat?')) {
-            router.delete(route('marketplace.chats.delete', chat.id), {
+            router.delete(route('chats.delete', chat.id), {
                 onSuccess: (page) => {
                     if (page.props.redirect) window.location.href = page.props.redirect;
-                    else router.visit(route('marketplace.chats.index'));
+                    else router.visit(route('chats.index'));
                 },
                 onError: (errors) => alert('Error deleting chat: ' + (errors.message || 'Unknown error')),
             });
@@ -71,7 +73,7 @@ export default function ChatPage({ chat, messages: initialMessages, currentUserI
 
     const markMessagesAsRead = async () => {
         try {
-            await axios.post(route('marketplace.chats.mark-read', chat.id));
+            await axios.post(route('chats.mark-read', chat.id));
             window.dispatchEvent(new CustomEvent('messagesRead', { detail: { chatId: chat.id, chatType: 'pre_project', unreadCount: 0 } }));
         } catch (error) { /* silently fail */ }
     };
@@ -93,7 +95,7 @@ export default function ChatPage({ chat, messages: initialMessages, currentUserI
         setSending(true);
         setNewMessage('');
         try {
-            const { data } = await axios.post(route('marketplace.chats.message', chat.id), { body });
+            const { data } = await axios.post(route('chats.message', chat.id), { body });
             setMessages(prev => [...prev, data]);
         } catch (err) {
             setNewMessage(body);
@@ -107,7 +109,7 @@ export default function ChatPage({ chat, messages: initialMessages, currentUserI
         const formData = new FormData();
         formData.append('file', file);
         try {
-            const { data } = await axios.post(route('marketplace.chats.upload', chat.id), formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+            const { data } = await axios.post(route('chats.upload', chat.id), formData, { headers: { 'Content-Type': 'multipart/form-data' } });
             setMessages(prev => [...prev, data]);
         } catch (err) { /* silently fail */ }
         finally { setUploading(false); }
@@ -132,7 +134,7 @@ export default function ChatPage({ chat, messages: initialMessages, currentUserI
         const formData = new FormData();
         selectedImages.forEach((img) => formData.append(`images[]`, img.file));
         try {
-            const { data } = await axios.post(route('marketplace.chats.upload-multiple', chat.id), formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+            const { data } = await axios.post(route('chats.upload-multiple', chat.id), formData, { headers: { 'Content-Type': 'multipart/form-data' } });
             if (Array.isArray(data)) setMessages(prev => [...prev, ...data]);
             else setMessages(prev => [...prev, data]);
         } catch (err) { /* silently fail */ }
@@ -190,7 +192,7 @@ export default function ChatPage({ chat, messages: initialMessages, currentUserI
         const formData = new FormData();
         formData.append('voice', audioBlob, `voice_${Date.now()}.webm`);
         try {
-            const { data } = await axios.post(route('marketplace.chats.voice', chat.id), formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+            const { data } = await axios.post(route('chats.voice', chat.id), formData, { headers: { 'Content-Type': 'multipart/form-data' } });
             setMessages(prev => [...prev, data]);
             setAudioBlob(null);
             setRecordingTime(0);
@@ -199,48 +201,25 @@ export default function ChatPage({ chat, messages: initialMessages, currentUserI
     };
 
     const cancelRecording = () => { setAudioBlob(null); setRecordingTime(0); };
-    const formatTime = (seconds) => `${Math.floor(seconds / 60)}:${(seconds % 60).toString().padStart(2, '0')}`;
-
-    const requestProject = () => {
-        router.post(route('marketplace.chats.request', chat.id), {}, {
-            preserveScroll: true,
-            onSuccess: () => {
-                // Flash message will handle notification
-            }
-        });
-    };
-
-    const approveProject = () => {
-        router.post(route('marketplace.chats.approve', chat.id), {}, {
-            preserveScroll: true,
-        });
-    };
-
-    const rejectProject = () => {
-        router.post(route('marketplace.chats.reject', chat.id), {}, {
-            preserveScroll: true,
-        });
-    };
-
-    const projectRequest = chat.project_request;
 
     return (
         <MarketplaceLayout>
             <Head title={`Chat with ${otherUser?.name}`} />
 
             <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-                <div className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden flex flex-col" style={{ height: 'calc(100vh - 140px)' }}>
-                    {/* Chat Header */}
-                    <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#E2E8F0] bg-white">
+                <div className="bg-[#0B0F14]/90 backdrop-blur-2xl rounded-2xl border border-white/[0.06] overflow-hidden flex flex-col shadow-[0_0_60px_rgba(0,0,0,0.5)]" style={{ height: 'calc(100vh - 140px)' }}>
+
+                    {/* ── Chat Header ── */}
+                    <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/[0.06] bg-white/[0.03]">
                         <div className="flex items-center gap-3">
-                            <button
-                                onClick={() => router.visit(route('marketplace.chats.index'))}
-                                className="p-1.5 rounded-lg hover:bg-[#F1F5F9] text-[#64748B] hover:text-[#0F172A] transition-colors"
+                                <button
+                                    onClick={() => router.visit(route('chats.index'))}
+                                className="p-2 rounded-xl hover:bg-white/[0.06] text-white/30 hover:text-white transition-colors"
                             >
                                 <ArrowLeft className="h-5 w-5" />
                             </button>
                             <div
-                                className="h-10 w-10 rounded-full bg-[#4F46E5] flex items-center justify-center text-white font-semibold flex-shrink-0 cursor-pointer hover:ring-2 hover:ring-[rgba(79,70,229,0.3)] transition-all overflow-hidden"
+                                className="h-10 w-10 rounded-full bg-indigo-500/20 flex items-center justify-center text-white font-bold flex-shrink-0 cursor-pointer hover:ring-2 hover:ring-indigo-400/40 transition-all overflow-hidden border border-indigo-500/30"
                                 onClick={() => openProfileDrawer(otherUser.id)}
                             >
                                 {otherUser?.avatar_url ? (
@@ -250,8 +229,8 @@ export default function ChatPage({ chat, messages: initialMessages, currentUserI
                                 )}
                             </div>
                             <div>
-                                <h2 className="font-semibold text-[#0F172A] text-sm">{otherUser?.name}</h2>
-                                <p className="text-xs text-[#64748B]">
+                                <h2 className="font-bold text-white text-sm tracking-tight">{otherUser?.name}</h2>
+                                <p className="text-[11px] text-white/30">
                                     {isFreelancer
                                         ? (otherUser?.job_title || chat.client?.client_profile?.company_name || 'Client')
                                         : (otherUser?.job_title || chat.freelancer?.freelancer_profile?.title || 'Freelancer')
@@ -260,117 +239,51 @@ export default function ChatPage({ chat, messages: initialMessages, currentUserI
                             </div>
                         </div>
 
-                        <div className="flex items-center gap-2">
-                            {isFreelancer && isOpen && chat.status !== 'converted_to_workspace' && (
-                                <>
-                                    {(!projectRequest || projectRequest.status === 'rejected') && (
-                                        <Button
-                                            onClick={requestProject}
-                                            className="bg-[#4F46E5] hover:bg-[#4338CA] text-white rounded-xl text-sm h-9 px-4"
-                                        >
-                                            <Rocket className="h-4 w-4 mr-1.5" />Request to Start Project
-                                        </Button>
-                                    )}
-                                    {projectRequest?.status === 'approved' && (
-                                        <Button
-                                            onClick={() => setShowStartProject(true)}
-                                            className="bg-[#14B8A6] hover:bg-[#0D9488] text-white rounded-xl text-sm h-9 px-4"
-                                        >
-                                            <Rocket className="h-4 w-4 mr-1.5" />Start Project
-                                        </Button>
-                                    )}
-                                </>
-                            )}
-
-                            {!isFreelancer && isOpen && projectRequest?.status === 'pending' && (
-                                <div className="flex items-center gap-2">
-                                    <Button
-                                        onClick={approveProject}
-                                        className="bg-[#14B8A6] hover:bg-[#0D9488] text-white rounded-xl text-sm h-9 px-4"
-                                    >
-                                        Approve
-                                    </Button>
-                                    <Button
-                                        onClick={rejectProject}
-                                        variant="outline"
-                                        className="border-red-200 text-red-600 hover:bg-red-50 rounded-xl text-sm h-9 px-4"
-                                    >
-                                        Reject
-                                    </Button>
-                                </div>
-                            )}
-
+                        <div className="flex items-center gap-1">
                             <button
                                 onClick={deleteChat}
-                                className="p-2 rounded-xl text-[#94A3B8] hover:text-red-500 hover:bg-red-50 transition-colors"
+                                className="p-2 rounded-xl text-white/20 hover:text-red-400 hover:bg-red-500/10 transition-colors"
                                 title="Delete conversation"
                             >
-                                <Trash2 className="h-5 w-5" />
+                                <Trash2 className="h-4 w-4" />
                             </button>
                         </div>
                     </div>
 
-                    {/* Status Banners */}
-                    {projectRequest?.status === 'pending' && (
-                        <div className="px-5 py-2.5 text-sm font-medium flex items-center gap-2 bg-amber-50 text-amber-700 border-b border-amber-100">
-                            <Rocket className="h-4 w-4" />
-                            {isFreelancer
-                                ? "Project request sent. Waiting for client approval..."
-                                : "Freelancer has requested to start a project. Please approve or reject above."
-                            }
-                        </div>
-                    )}
-
-                    {projectRequest?.status === 'approved' && chat.status !== 'converted_to_workspace' && (
-                        <div className="px-5 py-2.5 text-sm font-medium flex items-center gap-2 bg-emerald-50 text-emerald-700 border-b border-emerald-100">
-                            <Rocket className="h-4 w-4" />
-                            {isFreelancer
-                                ? "Project approved! You can now click 'Start Project' to create the workspace."
-                                : "You approved the project. Freelancer can now set up the workspace."
-                            }
-                        </div>
-                    )}
-
-                    {projectRequest?.status === 'rejected' && (
-                        <div className="px-5 py-2.5 text-sm font-medium flex items-center gap-2 bg-red-50 text-red-700 border-b border-red-100">
-                            <Rocket className="h-4 w-4" />
-                            {isFreelancer
-                                ? "Your project request was rejected by the client."
-                                : "You rejected the project request."
-                            }
-                        </div>
-                    )}
-
+                    {/* ── Workspace Banner ── */}
                     {chat.status === 'converted_to_workspace' && (
-                        <div className="px-5 py-2.5 text-sm font-medium flex items-center gap-2 bg-indigo-50 text-indigo-700 border-b border-indigo-100">
+                        <div className="px-5 py-2.5 text-sm font-medium flex items-center gap-2 bg-indigo-500/10 text-indigo-400 border-b border-indigo-500/10">
                             <Rocket className="h-4 w-4" />
-                            Workspace created! You can continue chatting here or work in the workspace.
+                            <span className="text-white/40 font-normal text-xs">Workspace created!</span>
                             <div className="ml-auto flex items-center gap-3">
                                 {chat.workspace?.owner_id === auth?.user?.id && (
                                     <button
                                         onClick={deleteWorkspace}
-                                        className="text-red-600 hover:text-red-700 font-medium text-xs flex items-center gap-1 hover:bg-red-100 px-2 py-1 rounded transition-colors"
-                                        title="Delete workspace"
+                                        className="text-red-400 hover:text-red-300 font-medium text-xs flex items-center gap-1 hover:bg-red-500/10 px-2 py-1 rounded-lg transition-colors"
                                     >
                                         <Trash2 className="h-3 w-3" />
-                                        Delete Workspace
+                                        Delete
                                     </button>
                                 )}
                                 <button
                                     onClick={() => router.visit(route('dashboard'))}
-                                    className="text-indigo-600 hover:text-indigo-700 font-semibold text-xs underline"
+                                    className="text-indigo-400 hover:text-indigo-300 font-bold text-xs"
                                 >
-                                    Go to Workspace
+                                    Go to Workspace →
                                 </button>
                             </div>
                         </div>
                     )}
 
-                    {/* Messages */}
-                    <div className="flex-1 overflow-y-auto px-5 py-4 bg-[#F8FAFC]">
+                    {/* ── Messages ── */}
+                    <div className="flex-1 overflow-y-auto px-5 py-4 custom-scrollbar">
                         {messages.length === 0 ? (
-                            <div className="text-center py-16">
-                                <p className="text-sm text-[#64748B]">No messages yet. Start the conversation!</p>
+                            <div className="text-center py-20">
+                                <div className="h-16 w-16 rounded-2xl bg-white/[0.04] border border-white/[0.06] flex items-center justify-center mx-auto mb-4">
+                                    <Send className="h-7 w-7 text-white/10" />
+                                </div>
+                                <p className="text-sm text-white/20 font-medium">No messages yet</p>
+                                <p className="text-xs text-white/10 mt-1">Start the conversation!</p>
                             </div>
                         ) : (
                             messages.map((msg) => (
@@ -385,19 +298,20 @@ export default function ChatPage({ chat, messages: initialMessages, currentUserI
                         <div ref={messagesEndRef} />
                     </div>
 
-                    {/* Input */}
+                    {/* ── Input Area ── */}
                     {isOpen ? (
-                        <div className="px-5 py-3.5 border-t border-[#E2E8F0] bg-white">
+                        <div className="px-5 py-3.5 border-t border-white/[0.06] bg-white/[0.02]">
+                            {/* Selected Images Preview */}
                             {selectedImages.length > 0 && (
-                                <div className="mb-3 rounded-xl border border-[#E2E8F0] p-3 bg-[#F8FAFC]">
+                                <div className="mb-3 rounded-xl border border-white/[0.08] p-3 bg-white/[0.03]">
                                     <div className="grid grid-cols-2 gap-2 mb-3">
                                         {selectedImages.map((img, index) => (
-                                            <div key={index} className="relative group">
-                                                <img src={img.preview} alt={img.file.name} className="w-full h-32 object-cover rounded-lg" />
+                                            <div key={index} className="relative group rounded-lg overflow-hidden">
+                                                <img src={img.preview} alt={img.file.name} className="w-full h-32 object-cover" />
                                                 <button
                                                     type="button"
                                                     onClick={() => handleRemoveSelectedImage(index)}
-                                                    className="absolute top-1 right-1 bg-red-500 text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+                                                    className="absolute top-1.5 right-1.5 bg-black/60 backdrop-blur-sm text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
                                                 >
                                                     <X className="h-3 w-3" />
                                                 </button>
@@ -405,10 +319,10 @@ export default function ChatPage({ chat, messages: initialMessages, currentUserI
                                         ))}
                                     </div>
                                     <div className="flex items-center gap-2">
-                                        <Button type="button" onClick={handleSendImages} disabled={uploading || sending || isRecording} className="h-9 px-4 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] text-white">
+                                        <Button type="button" onClick={handleSendImages} disabled={uploading || sending || isRecording} className="h-9 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs">
                                             {uploading ? `Sending ${selectedImages.length}...` : `Send ${selectedImages.length} ${selectedImages.length === 1 ? 'image' : 'images'}`}
                                         </Button>
-                                        <Button type="button" variant="outline" onClick={handleRemoveAllImages} disabled={uploading || sending} className="h-9 px-4 rounded-lg border-[#E2E8F0]">
+                                        <Button type="button" variant="ghost" onClick={handleRemoveAllImages} disabled={uploading || sending} className="h-9 px-4 rounded-xl text-white/30 hover:text-white hover:bg-white/[0.06] text-xs">
                                             Remove All
                                         </Button>
                                     </div>
@@ -417,22 +331,22 @@ export default function ChatPage({ chat, messages: initialMessages, currentUserI
 
                             {/* Voice Recording Preview */}
                             {audioBlob && !isRecording && (
-                                <div className="mb-3 p-3 bg-indigo-50 rounded-xl border border-indigo-200">
+                                <div className="mb-3 p-3 bg-indigo-500/10 rounded-xl border border-indigo-500/20">
                                     <div className="flex items-center justify-between">
                                         <div className="flex items-center gap-3">
-                                            <div className="w-8 h-8 bg-[#4F46E5] rounded-full flex items-center justify-center">
-                                                <Mic className="h-4 w-4 text-white" />
+                                            <div className="w-8 h-8 bg-indigo-500/30 rounded-full flex items-center justify-center border border-indigo-500/30">
+                                                <Mic className="h-4 w-4 text-indigo-400" />
                                             </div>
                                             <div>
-                                                <p className="text-sm font-medium text-indigo-900">Voice Message</p>
-                                                <p className="text-xs text-indigo-600">Duration: {formatTime(recordingTime)}</p>
+                                                <p className="text-sm font-bold text-white">Voice Message</p>
+                                                <p className="text-xs text-indigo-400/60">{formatTime(recordingTime)}</p>
                                             </div>
                                         </div>
                                         <div className="flex items-center gap-2">
-                                            <button onClick={sendVoiceMessage} disabled={sending} className="px-3 py-1.5 bg-[#4F46E5] text-white text-sm rounded-lg hover:bg-[#4338CA] disabled:opacity-50 transition-colors">
+                                            <button onClick={sendVoiceMessage} disabled={sending} className="px-3 py-1.5 bg-indigo-600 text-white text-xs font-bold rounded-lg hover:bg-indigo-500 disabled:opacity-50 transition-colors">
                                                 {sending ? 'Sending...' : 'Send'}
                                             </button>
-                                            <button onClick={cancelRecording} className="p-1.5 text-[#94A3B8] hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors">
+                                            <button onClick={cancelRecording} className="p-1.5 text-white/20 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors">
                                                 <Trash2 className="h-4 w-4" />
                                             </button>
                                         </div>
@@ -442,31 +356,32 @@ export default function ChatPage({ chat, messages: initialMessages, currentUserI
 
                             {/* Recording Indicator */}
                             {isRecording && (
-                                <div className="mb-3 p-3 bg-red-50 rounded-xl border border-red-200">
+                                <div className="mb-3 p-3 bg-red-500/10 rounded-xl border border-red-500/20">
                                     <div className="flex items-center justify-between">
                                         <div className="flex items-center gap-3">
-                                            <div className="w-8 h-8 bg-red-600 rounded-full flex items-center justify-center animate-pulse">
-                                                <Mic className="h-4 w-4 text-white" />
+                                            <div className="w-8 h-8 bg-red-500/30 rounded-full flex items-center justify-center animate-pulse border border-red-500/30">
+                                                <Mic className="h-4 w-4 text-red-400" />
                                             </div>
                                             <div>
-                                                <p className="text-sm font-medium text-red-900">Recording...</p>
-                                                <p className="text-xs text-red-600">{formatTime(recordingTime)}</p>
+                                                <p className="text-sm font-bold text-white">Recording...</p>
+                                                <p className="text-xs text-red-400/60">{formatTime(recordingTime)}</p>
                                             </div>
                                         </div>
-                                        <button onClick={stopRecording} className="p-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors">
+                                        <button onClick={stopRecording} className="p-2 bg-red-500/20 text-red-400 rounded-lg hover:bg-red-500/30 transition-colors border border-red-500/20">
                                             <Square className="h-4 w-4" />
                                         </button>
                                     </div>
                                 </div>
                             )}
 
+                            {/* Message Input */}
                             <div className="flex items-center gap-2">
-                                <input type="file" ref={fileInputRef} onChange={handleImageSelect} className="hidden" multiple accept="image/*" />
+                                <input type="file" ref={fileInputRef} onChange={handleImageSelect} className="hidden" multiple accept="image/*,.pdf,.doc,.docx,.txt,.zip,.rar,.xls,.xlsx,.ppt,.pptx" />
                                 <button
                                     type="button"
                                     onClick={() => fileInputRef.current?.click()}
                                     disabled={uploading || isRecording || selectedImages.length > 0}
-                                    className="p-2.5 rounded-xl text-[#94A3B8] hover:text-[#4F46E5] hover:bg-[rgba(79,70,229,0.08)] transition-colors disabled:opacity-50"
+                                    className="p-2.5 rounded-xl text-white/20 hover:text-indigo-400 hover:bg-indigo-500/10 transition-colors disabled:opacity-30"
                                 >
                                     <Paperclip className="h-5 w-5" />
                                 </button>
@@ -475,7 +390,7 @@ export default function ChatPage({ chat, messages: initialMessages, currentUserI
                                         type="button"
                                         onClick={startRecording}
                                         disabled={sending || uploading}
-                                        className="p-2.5 rounded-xl text-[#94A3B8] hover:text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50"
+                                        className="p-2.5 rounded-xl text-white/20 hover:text-red-400 hover:bg-red-500/10 transition-colors disabled:opacity-30"
                                         title="Record voice message"
                                     >
                                         <Mic className="h-5 w-5" />
@@ -487,36 +402,27 @@ export default function ChatPage({ chat, messages: initialMessages, currentUserI
                                     onChange={(e) => setNewMessage(e.target.value)}
                                     onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), sendMessage())}
                                     placeholder="Type a message..."
-                                    className="flex-1 h-11 px-4 rounded-xl border border-[#E2E8F0] bg-white text-sm focus:border-[#4F46E5] focus:ring-2 focus:ring-[rgba(79,70,229,0.1)] transition-all outline-none text-[#0F172A] placeholder-[#94A3B8]"
+                                    className="flex-1 h-11 px-4 rounded-xl border border-white/[0.08] bg-white/[0.04] text-sm text-white placeholder-white/20 focus:border-indigo-500/40 focus:ring-1 focus:ring-indigo-500/20 transition-all outline-none backdrop-blur-sm"
                                     disabled={sending || isRecording || uploading}
                                 />
                                 <Button
                                     onClick={sendMessage}
                                     disabled={!newMessage.trim() || sending || isRecording}
-                                    className="h-11 w-11 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] p-0"
+                                    className="h-11 w-11 rounded-xl bg-indigo-600 hover:bg-indigo-500 p-0 shadow-lg shadow-indigo-600/20 disabled:opacity-30 active:scale-95 transition-all"
                                 >
                                     <Send className="h-4.5 w-4.5" />
                                 </Button>
                             </div>
-                            {uploading && <p className="text-xs text-[#4F46E5] mt-1.5 ml-12">Uploading file...</p>}
+                            {uploading && <p className="text-xs text-indigo-400/60 mt-1.5 ml-12">Uploading file...</p>}
                         </div>
                     ) : (
-                        <div className="px-5 py-4 border-t border-[#E2E8F0] bg-[#F8FAFC] text-center">
-                            <Lock className="h-8 w-8 text-[#94A3B8] mx-auto mb-2" />
-                            <p className="text-sm text-[#64748B]">This conversation has been closed.</p>
+                        <div className="px-5 py-5 border-t border-white/[0.06] bg-white/[0.02] text-center">
+                            <Lock className="h-6 w-6 text-white/10 mx-auto mb-2" />
+                            <p className="text-sm text-white/20 font-medium">This conversation has been closed.</p>
                         </div>
                     )}
                 </div>
             </div>
-
-            {showStartProject && (
-                <StartProjectModal
-                    chatId={chat.id}
-                    clientName={chat.client?.name}
-                    onClose={() => setShowStartProject(false)}
-                />
-            )}
-
         </MarketplaceLayout>
     );
 }

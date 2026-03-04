@@ -19,6 +19,7 @@ class Workspace extends Model
         'logo',
         'color',
         'owner_id',
+        'project_id',
         'is_active',
         'settings',
     ];
@@ -75,6 +76,11 @@ class Workspace extends Model
         return $this->hasMany(Project::class);
     }
 
+    public function projectPost(): BelongsTo
+    {
+        return $this->belongsTo(ProjectPost::class, 'project_id');
+    }
+
     /**
      * Check if a user is a member of this workspace.
      */
@@ -121,6 +127,8 @@ class Workspace extends Model
             'permissions' => empty($permissions) ? null : $permissions,
             'joined_at' => now(),
         ]);
+
+        $this->recalculateUserStats($user);
     }
 
     /**
@@ -129,6 +137,19 @@ class Workspace extends Model
     public function removeUser(User $user): void
     {
         $this->users()->detach($user->id);
+        $this->recalculateUserStats($user);
+    }
+
+    /**
+     * Recalculate freelancer projects and collaborations for a given user
+     */
+    protected function recalculateUserStats(User $user): void
+    {
+        $freelancerProfile = \App\Models\FreelancerProfile::where('user_id', $user->id)->first();
+        if ($freelancerProfile) {
+            $freelancerProfile->recalculateProjectsCount();
+            $freelancerProfile->recalculateCollaborationsCount();
+        }
     }
 
     

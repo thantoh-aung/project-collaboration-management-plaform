@@ -40,10 +40,11 @@ class WorkspaceCreationService
                 'workspace_id' => $workspace->id,
             ]);
 
-            // 5. Recalculate freelancer's total projects count
+            // 5. Recalculate freelancer's statistics
             $freelancerProfile = \App\Models\FreelancerProfile::where('user_id', $chat->freelancer_id)->first();
             if ($freelancerProfile) {
                 $freelancerProfile->recalculateProjectsCount();
+                $freelancerProfile->recalculateCollaborationsCount();
             }
         });
 

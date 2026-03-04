@@ -22,6 +22,8 @@ class FreelancerProfileController extends Controller
             ]);
         }
 
+        $profile->load(['professionalRole', 'skills']);
+
         return Inertia::render('Marketplace/MyProfile', [
             'profile' => $profile,
             'user' => $user->only(['id', 'name', 'avatar', 'avatar_url', 'job_title']),
@@ -33,10 +35,10 @@ class FreelancerProfileController extends Controller
         $user = Auth::user();
 
         $data = $request->validate([
-            'title' => 'required|string|max:255',
+            'professional_role_id' => 'required|exists:professional_roles,id',
             'bio' => 'nullable|string|max:2000',
             'skills' => 'nullable|array',
-            'skills.*' => 'string|max:50',
+            'skills.*' => 'exists:skills,id',
             'portfolio_links' => 'nullable|array',
             'portfolio_links.*.title' => 'required_with:portfolio_links|string|max:255',
             'portfolio_links.*.url' => 'required_with:portfolio_links|url|max:500',
@@ -60,10 +62,23 @@ class FreelancerProfileController extends Controller
             $user->update(['avatar' => '/storage/' . $path]);
         }
 
+        // Handle CV upload
+        if ($request->hasFile('cv')) {
+            $request->validate(['cv' => 'file|mimes:pdf,doc,docx|max:5120']);
+            $cvPath = $request->file('cv')->store('cvs', 'public');
+            $data['cv_path'] = '/storage/' . $cvPath;
+        }
+
+        $skills = $data['skills'] ?? [];
+        unset($data['skills']);
+
         $profile = FreelancerProfile::updateOrCreate(
             ['user_id' => $user->id],
             $data
         );
+
+        // Sync skills to pivot table
+        $profile->skills()->sync($skills);
 
         return redirect()->back()->with('success', 'Profile updated successfully.');
     }
@@ -77,8 +92,8 @@ class FreelancerProfileController extends Controller
             return redirect()->back()->with('error', 'Please complete your profile first.');
         }
 
-        if (!$profile->title) {
-            return redirect()->back()->with('error', 'A title is required to publish your profile.');
+        if (!$profile->professional_role_id) {
+            return redirect()->back()->with('error', 'A professional role is required to publish your profile.');
         }
 
         $profile->update(['status' => 'published']);

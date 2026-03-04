@@ -1,16 +1,17 @@
 import { Head, Link, router } from '@inertiajs/react';
-import MainLayout from '@/Layouts/MainLayout';
+import MainLayout from '@/layouts/MainLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import EnhancedTaskDetailDrawer from '@/Components/EnhancedTaskDetailDrawer';
-import ClickUpTaskGroup from '@/Components/ClickUpTaskGroup';
-import AddGroupButton from '@/Components/AddGroupButton';
+import EnhancedTaskDetailDrawer from '@/components/EnhancedTaskDetailDrawer';
+import ClickUpTaskGroup from '@/components/ClickUpTaskGroup';
+import AddGroupButton from '@/components/AddGroupButton';
 import { DragDropContext } from '@hello-pangea/dnd';
-import { useWorkspace } from '@/Context/WorkspaceContext';
-import ClickUpTaskList from '@/Components/ClickUpTaskList';
+import { useWorkspace } from '@/context/WorkspaceContext';
+import ClickUpTaskList from '@/components/ClickUpTaskList';
 import { ArrowLeft, Search, Filter, LayoutGrid, List, X } from 'lucide-react';
 import { useState, useCallback } from 'react';
+import { LayoutGroup } from 'framer-motion';
 import axios from 'axios';
 import { usePage } from '@inertiajs/react';
 
@@ -612,40 +613,40 @@ export default function ClickUpTasks({ project, tasks, taskGroups, teamMembers }
             )}
 
             {/* Header */}
-            <div className="bg-white/80 backdrop-blur-xl border-b border-gray-200/80 px-6 py-3">
+            <div className="bg-[#0f172a]/95 backdrop-blur-xl border-b border-white/10 px-6 py-3 sticky top-0 z-20">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-4">
                         <Link href="/projects">
-                            <Button variant="ghost" size="sm">
+                            <Button variant="ghost" size="sm" className="text-white/60 hover:text-white hover:bg-white/10">
                                 <ArrowLeft className="h-4 w-4 mr-2" />
                                 Back
                             </Button>
                         </Link>
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-4">
                             <div>
-                                <h1 className="text-lg font-bold bg-gradient-to-r from-gray-900 to-gray-700 bg-clip-text text-transparent">{project?.name}</h1>
-                                <p className="text-xs text-gray-500">{viewMode === 'board' ? 'Board View' : 'List View'}</p>
+                                <h1 className="text-lg font-bold text-white">{project?.name}</h1>
+                                <p className="text-xs text-indigo-400 font-medium">{viewMode === 'board' ? 'Board View' : 'List View'}</p>
                             </div>
-                            <div className="relative">
-                                <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                            <div className="relative ml-4">
+                                <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-white/40" />
                                 <Input
                                     placeholder="Search tasks..."
                                     value={searchTerm}
                                     onChange={(e) => setSearchTerm(e.target.value)}
-                                    className="pl-9 h-8 w-56 text-sm"
+                                    className="pl-9 h-9 w-64 text-sm bg-white/5 border-white/10 text-white placeholder:text-white/40 focus:ring-1 focus:ring-indigo-500/50 focus:bg-white/10 transition-all rounded-xl"
                                 />
                             </div>
-                            <div className="flex items-center border rounded-md overflow-hidden h-8">
+                            <div className="flex items-center border border-white/10 rounded-xl overflow-hidden h-9 bg-white/5 p-0.5">
                                 <button
                                     onClick={() => setViewMode('board')}
-                                    className={`flex items-center gap-1 px-2.5 h-full text-xs font-medium transition-colors ${viewMode === 'board' ? 'bg-gradient-to-r from-indigo-500 to-purple-600 text-white' : 'text-gray-500 hover:bg-gray-50'
+                                    className={`flex items-center gap-1.5 px-3 h-full text-xs font-bold transition-all rounded-lg ${viewMode === 'board' ? 'bg-indigo-500 text-white shadow-lg' : 'text-white/40 hover:text-white hover:bg-white/10'
                                         }`}
                                 >
                                     <LayoutGrid className="h-3.5 w-3.5" /> Board
                                 </button>
                                 <button
                                     onClick={() => setViewMode('list')}
-                                    className={`flex items-center gap-1 px-2.5 h-full text-xs font-medium transition-colors border-l ${viewMode === 'list' ? 'bg-gradient-to-r from-indigo-500 to-purple-600 text-white' : 'text-gray-500 hover:bg-gray-50'
+                                    className={`flex items-center gap-1.5 px-3 h-full text-xs font-bold transition-all rounded-lg ${viewMode === 'list' ? 'bg-indigo-500 text-white shadow-lg' : 'text-white/40 hover:text-white hover:bg-white/10'
                                         }`}
                                 >
                                     <List className="h-3.5 w-3.5" /> List
@@ -653,79 +654,79 @@ export default function ClickUpTasks({ project, tasks, taskGroups, teamMembers }
                             </div>
                             <DropdownMenu open={showFilterMenu} onOpenChange={setShowFilterMenu}>
                                 <DropdownMenuTrigger asChild>
-                                    <Button variant="outline" size="sm" className="h-8">
-                                        <Filter className="h-3.5 w-3.5 mr-1.5" />
+                                    <Button variant="outline" size="sm" className="h-9 bg-white/5 border-white/10 text-white/80 hover:bg-white/10 hover:text-white rounded-xl">
+                                        <Filter className="h-3.5 w-3.5 mr-1.5 text-indigo-400" />
                                         Filter
                                     </Button>
                                 </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" className="w-72 bg-white border-gray-300 shadow-xl">
-                                    <DropdownMenuLabel className="text-xs font-semibold">Filter Tasks</DropdownMenuLabel>
-                                    <DropdownMenuSeparator />
+                                <DropdownMenuContent align="end" className="w-72 bg-[#1e293b] border-white/10 shadow-2xl text-white">
+                                    <DropdownMenuLabel className="text-xs font-bold text-white/70">Filter Tasks</DropdownMenuLabel>
+                                    <DropdownMenuSeparator className="bg-white/10" />
 
                                     {/* Status Filter */}
                                     <div className="px-2 py-2">
-                                        <label className="text-xs font-medium text-gray-700 mb-1 block">Status</label>
+                                        <label className="text-xs font-bold text-white/50 mb-1.5 block uppercase tracking-wider">Status</label>
                                         <select
                                             value={filters.status}
                                             onChange={(e) => setFilters(prev => ({ ...prev, status: e.target.value }))}
-                                            className="w-full text-xs border border-gray-300 bg-white rounded px-2 py-1 shadow-sm"
+                                            className="w-full text-xs border border-white/10 bg-white/5 text-white rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-indigo-500/50 focus:bg-white/10 transition-all"
                                         >
-                                            <option value="all">All Status</option>
+                                            <option value="all" className="bg-[#1e293b]">All Status</option>
                                             {sortedGroups.map(group => (
-                                                <option key={group.id} value={group.name}>{group.name}</option>
+                                                <option key={group.id} value={group.name} className="bg-[#1e293b]">{group.name}</option>
                                             ))}
                                         </select>
                                     </div>
 
                                     {/* Priority Filter */}
                                     <div className="px-2 py-2">
-                                        <label className="text-xs font-medium text-gray-700 mb-1 block">Priority</label>
+                                        <label className="text-xs font-bold text-white/50 mb-1.5 block uppercase tracking-wider">Priority</label>
                                         <select
                                             value={filters.priority}
                                             onChange={(e) => setFilters(prev => ({ ...prev, priority: e.target.value }))}
-                                            className="w-full text-xs border border-gray-300 bg-white rounded px-2 py-1 shadow-sm"
+                                            className="w-full text-xs border border-white/10 bg-white/5 text-white rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-indigo-500/50 focus:bg-white/10 transition-all"
                                         >
-                                            <option value="all">All Priorities</option>
-                                            <option value="high">High</option>
-                                            <option value="medium">Medium</option>
-                                            <option value="normal">Normal</option>
-                                            <option value="low">Low</option>
+                                            <option value="all" className="bg-[#1e293b]">All Priorities</option>
+                                            <option value="high" className="bg-[#1e293b]">High</option>
+                                            <option value="medium" className="bg-[#1e293b]">Medium</option>
+                                            <option value="normal" className="bg-[#1e293b]">Normal</option>
+                                            <option value="low" className="bg-[#1e293b]">Low</option>
                                         </select>
                                     </div>
 
                                     {/* Assignee Filter */}
                                     <div className="px-2 py-2">
-                                        <label className="text-xs font-medium text-gray-700 mb-1 block">Assignee</label>
+                                        <label className="text-xs font-bold text-white/50 mb-1.5 block uppercase tracking-wider">Assignee</label>
                                         <select
                                             value={filters.assignee}
                                             onChange={(e) => setFilters(prev => ({ ...prev, assignee: e.target.value }))}
-                                            className="w-full text-xs border border-gray-300 bg-white rounded px-2 py-1 shadow-sm"
+                                            className="w-full text-xs border border-white/10 bg-white/5 text-white rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-indigo-500/50 focus:bg-white/10 transition-all"
                                         >
-                                            <option value="all">All Assignees</option>
-                                            <option value="unassigned">Unassigned</option>
+                                            <option value="all" className="bg-[#1e293b]">All Assignees</option>
+                                            <option value="unassigned" className="bg-[#1e293b]">Unassigned</option>
                                             {assignableMembers.map(member => (
-                                                <option key={member.id} value={member.id}>{member.name}</option>
+                                                <option key={member.id} value={member.id} className="bg-[#1e293b]">{member.name}</option>
                                             ))}
                                         </select>
                                     </div>
 
                                     {/* Due Date Filter */}
                                     <div className="px-2 py-2">
-                                        <label className="text-xs font-medium text-gray-700 mb-1 block">Due Date</label>
+                                        <label className="text-xs font-bold text-white/50 mb-1.5 block uppercase tracking-wider">Due Date</label>
                                         <select
                                             value={filters.dueDate}
                                             onChange={(e) => setFilters(prev => ({ ...prev, dueDate: e.target.value }))}
-                                            className="w-full text-xs border border-gray-300 bg-white rounded px-2 py-1 shadow-sm"
+                                            className="w-full text-xs border border-white/10 bg-white/5 text-white rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-indigo-500/50 focus:bg-white/10 transition-all"
                                         >
-                                            <option value="all">All Due Dates</option>
-                                            <option value="overdue">Overdue</option>
-                                            <option value="today">Due Today</option>
-                                            <option value="week">Due This Week</option>
+                                            <option value="all" className="bg-[#1e293b]">All Due Dates</option>
+                                            <option value="overdue" className="bg-[#1e293b]">Overdue</option>
+                                            <option value="today" className="bg-[#1e293b]">Due Today</option>
+                                            <option value="week" className="bg-[#1e293b]">Due This Week</option>
                                         </select>
                                     </div>
 
-                                    <DropdownMenuSeparator />
-                                    <DropdownMenuItem onClick={() => setFilters({ status: 'all', priority: 'all', assignee: 'all', dueDate: 'all' })} className="text-xs">
+                                    <DropdownMenuSeparator className="bg-white/10" />
+                                    <DropdownMenuItem onClick={() => setFilters({ status: 'all', priority: 'all', assignee: 'all', dueDate: 'all' })} className="text-xs text-indigo-400 hover:text-indigo-300 hover:bg-indigo-500/10 focus:bg-indigo-500/10 cursor-pointer font-bold">
                                         Clear All Filters
                                     </DropdownMenuItem>
                                 </DropdownMenuContent>
@@ -737,34 +738,36 @@ export default function ClickUpTasks({ project, tasks, taskGroups, teamMembers }
 
             {/* Views */}
             {viewMode === 'board' ? (
-                <div className="p-4 bg-gradient-to-br from-gray-100/80 via-white/50 to-indigo-50/30 min-h-[calc(100vh-120px)]">
+                <div className="p-4 bg-[#0B0F14] min-h-[calc(100vh-120px)]">
                     {canEditTasks ? (
                         <DragDropContext
                             onDragStart={() => setIsDragging(true)}
                             onDragEnd={handleDragEnd}
                         >
-                            <div
-                                className="grid gap-4"
-                                style={{ gridTemplateColumns: `repeat(${localGroups.length}, minmax(250px, 1fr)) auto` }}
-                            >
-                                {localGroups.map((group) => (
-                                    <ClickUpTaskGroup
-                                        key={group.id}
-                                        group={group}
-                                        tasks={filteredTasks}
-                                        onTaskClick={handleTaskClick}
-                                        onAddTask={handleAddTask}
-                                        onToggleTaskComplete={handleToggleTaskComplete}
-                                        onRenameGroup={handleRenameGroup}
-                                        onDeleteGroup={handleDeleteGroup}
-                                        canEdit={canEditTasks}
-                                        canMoveTask={canMoveTask}
-                                        isDragging={isDragging}
-                                        teamMembers={assignableMembers}
-                                    />
-                                ))}
-                                <AddGroupButton onAddGroup={handleAddGroup} canEdit={canEditTasks} />
-                            </div>
+                            <LayoutGroup id="task-board">
+                                <div
+                                    className="grid gap-4"
+                                    style={{ gridTemplateColumns: `repeat(${localGroups.length}, minmax(250px, 1fr)) auto` }}
+                                >
+                                    {localGroups.map((group) => (
+                                        <ClickUpTaskGroup
+                                            key={group.id}
+                                            group={group}
+                                            tasks={filteredTasks}
+                                            onTaskClick={handleTaskClick}
+                                            onAddTask={handleAddTask}
+                                            onToggleTaskComplete={handleToggleTaskComplete}
+                                            onRenameGroup={handleRenameGroup}
+                                            onDeleteGroup={handleDeleteGroup}
+                                            canEdit={canEditTasks}
+                                            canMoveTask={canMoveTask}
+                                            isDragging={isDragging}
+                                            teamMembers={assignableMembers}
+                                        />
+                                    ))}
+                                    <AddGroupButton onAddGroup={handleAddGroup} canEdit={canEditTasks} />
+                                </div>
+                            </LayoutGroup>
                         </DragDropContext>
                     ) : (
                         <div
@@ -789,7 +792,7 @@ export default function ClickUpTasks({ project, tasks, taskGroups, teamMembers }
                     )}
                 </div>
             ) : (
-                <div className="p-4 bg-gradient-to-br from-gray-50/50 via-white/50 to-indigo-50/20 min-h-[calc(100vh-120px)]">
+                <div className="p-4 bg-[#0B0F14] min-h-[calc(100vh-120px)]">
                     <ClickUpTaskList
                         tasks={filteredTasks}
                         groups={localGroups}

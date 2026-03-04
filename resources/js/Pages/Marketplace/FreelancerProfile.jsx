@@ -1,7 +1,7 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import MarketplaceLayout from '@/Layouts/MarketplaceLayout';
-import SkillBadge from '@/Components/Marketplace/SkillBadge';
-import RatingStars from '@/Components/Marketplace/RatingStars';
+import MarketplaceLayout from '@/layouts/MarketplaceLayout';
+import SkillBadge from '@/components/Marketplace/SkillBadge';
+import RatingStars from '@/components/Marketplace/RatingStars';
 import { MapPin, Globe, Clock, MessageSquare, ExternalLink, ArrowLeft, FileText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
@@ -26,9 +26,9 @@ export default function FreelancerProfilePage({ profile, reviews, hasExistingCha
 
     const handleContact = () => {
         if (hasExistingChat) {
-            window.location.href = route('marketplace.chats.show', existingChatId);
+            window.location.href = route('chats.show', existingChatId);
         } else {
-            postChat(route('marketplace.chats.store'));
+            postChat(route('chats.store'));
         }
     };
 
@@ -46,7 +46,7 @@ export default function FreelancerProfilePage({ profile, reviews, hasExistingCha
 
             <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
                 {/* Back */}
-                <Link href={route('marketplace.home')} className="inline-flex items-center gap-1.5 text-sm text-[#94A3B8] hover:text-[#4F46E5] mb-6 transition-colors">
+                <Link href={route('home')} className="inline-flex items-center gap-1.5 text-sm text-[#94A3B8] hover:text-[#4F46E5] mb-6 transition-colors">
                     <ArrowLeft className="h-4 w-4" />Back to Marketplace
                 </Link>
 
@@ -66,7 +66,9 @@ export default function FreelancerProfilePage({ profile, reviews, hasExistingCha
                                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                                     <div>
                                         <h1 className="text-2xl font-bold text-[#0F172A]">{user?.name}</h1>
-                                        <p className="text-[#94A3B8]">{profile.title || 'Freelancer'}</p>
+                                        <p className="text-[#94A3B8]">
+                                            {typeof profile.title === 'string' ? profile.title : (profile.professional_role?.name || 'Freelancer')}
+                                        </p>
                                     </div>
                                     {isClient && !isOwnProfile && (
                                         <Button

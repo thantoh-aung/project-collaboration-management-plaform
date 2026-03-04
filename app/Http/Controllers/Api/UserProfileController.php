@@ -26,7 +26,7 @@ class UserProfileController extends Controller
         ];
 
         if ($user->usage_type === 'freelancer') {
-            $freelancerProfile = $user->freelancerProfile;
+            $freelancerProfile = $user->freelancerProfile()->with(['professionalRole', 'skills'])->first();
             if ($freelancerProfile) {
                 // Prioritize freelancer profile avatar over user avatar
                 $avatar = $freelancerProfile->avatar ?? $user->avatar;
@@ -47,9 +47,9 @@ class UserProfileController extends Controller
                 $profileData['user']['avatar_url'] = $avatarUrl;
                 
                 $profileData['freelancer_profile'] = [
-                    'title' => $freelancerProfile->title,
+                    'title' => $freelancerProfile->professionalRole?->name,
                     'bio' => $freelancerProfile->bio,
-                    'skills' => $freelancerProfile->skills ?? [],
+                    'skills' => $freelancerProfile->skills->map(fn($s) => $s->name)->toArray(),
                     'rate_min' => $freelancerProfile->rate_min,
                     'rate_max' => $freelancerProfile->rate_max,
                     'rate_currency' => $freelancerProfile->rate_currency,
@@ -79,11 +79,11 @@ class UserProfileController extends Controller
                 ];
             }
         } elseif ($user->usage_type === 'client') {
-            $clientProfile = $user->clientProfile;
+            $clientProfile = $user->clientProfile()->with('industry')->first();
             if ($clientProfile) {
                 $profileData['client_profile'] = [
                     'company_name' => $clientProfile->company_name,
-                    'industry' => $clientProfile->industry,
+                    'industry' => $clientProfile->industry?->name,
                     'country' => $clientProfile->country,
                     'timezone' => $clientProfile->timezone,
                     'website' => $clientProfile->website,

@@ -20,14 +20,18 @@ class MarketplaceController extends Controller
 
         // --- Freelancers query ---
         $freelancerQuery = FreelancerProfile::published()
-            ->with('user:id,name,avatar,email')
+            ->with(['user:id,name,avatar,email', 'skills', 'professionalRole'])
             ->withCount('workspaces');
 
         if ($search = $request->get('search')) {
             $freelancerQuery->where(function ($q) use ($search) {
-                $q->where('title', 'like', "%{$search}%")
+                $q->whereHas('professionalRole', function ($rq) use ($search) {
+                    $rq->where('name', 'like', "%{$search}%");
+                })
                   ->orWhere('bio', 'like', "%{$search}%")
-                  ->orWhereJsonContains('skills', $search)
+                  ->orWhereHas('skills', function ($sq) use ($search) {
+                      $sq->where('name', 'like', "%{$search}%");
+                  })
                   ->orWhereHas('user', function ($uq) use ($search) {
                       $uq->where('name', 'like', "%{$search}%");
                   });
@@ -38,7 +42,9 @@ class MarketplaceController extends Controller
             $skillsArr = is_array($skills) ? $skills : explode(',', $skills);
             $freelancerQuery->where(function ($q) use ($skillsArr) {
                 foreach ($skillsArr as $skill) {
-                    $q->orWhereJsonContains('skills', trim($skill));
+                    $q->orWhereHas('skills', function ($sq) use ($skill) {
+                          $sq->where('name', 'like', "%" . trim($skill) . "%");
+                      });
                 }
             });
         }
@@ -72,7 +78,10 @@ class MarketplaceController extends Controller
         if ($search) {
             $projectQuery->where(function ($q) use ($search) {
                 $q->where('title', 'like', "%{$search}%")
-                  ->orWhere('description', 'like', "%{$search}%");
+                  ->orWhere('description', 'like', "%{$search}%")
+                  ->orWhereHas('skills', function ($sq) use ($search) {
+                      $sq->where('name', 'like', "%{$search}%");
+                  });
             });
         }
 
@@ -80,12 +89,26 @@ class MarketplaceController extends Controller
             $skillsArr = is_array($skills) ? $skills : explode(',', $skills);
             $projectQuery->where(function ($q) use ($skillsArr) {
                 foreach ($skillsArr as $skill) {
-                    $q->orWhereJsonContains('skills_required', trim($skill));
+                    $q->orWhereJsonContains('skills_required', trim($skill))
+                      ->orWhereHas('skills', function ($sq) use ($skill) {
+                          $sq->where('name', 'like', "%" . trim($skill) . "%");
+                      });
                 }
             });
         }
 
         $projects = $projectQuery->paginate(12, ['*'], 'project_page')->withQueryString();
+
+        if ($user?->usage_type === 'freelancer') {
+            $appliedProjectIds = \App\Models\Proposal::where('freelancer_id', $user->id)
+                ->pluck('project_post_id')
+                ->toArray();
+            
+            $projects->getCollection()->transform(function ($project) use ($appliedProjectIds) {
+                $project->has_applied = in_array($project->id, $appliedProjectIds);
+                return $project;
+            });
+        }
 
         return Inertia::render('Marketplace/Home', [
             'freelancers' => $freelancers,
@@ -99,7 +122,7 @@ class MarketplaceController extends Controller
     {
         $profile = FreelancerProfile::where('slug', $slug)
             ->where('status', 'published')
-            ->with('user:id,name,avatar,email,created_at')
+            ->with(['user:id,name,avatar,email,created_at', 'skills', 'professionalRole'])
             ->firstOrFail();
 
         $profile->workspaces_count = \App\Models\Workspace::whereHas('users', fn($q) => $q->where('users.id', $profile->user_id))->count();
@@ -145,8 +168,6 @@ class MarketplaceController extends Controller
             'reviews' => $reviews,
             'hasExistingChat' => $hasExistingChat,
             'existingChatId' => $existingChatId,
-            'hasExistingCollab' => $hasExistingCollab,
-            'existingCollabId' => $existingCollabId,
         ]);
     }
 
@@ -157,7 +178,7 @@ class MarketplaceController extends Controller
     {
         $profile = FreelancerProfile::where('slug', $slug)
             ->where('status', 'published')
-            ->with('user:id,name,avatar,email,created_at')
+            ->with(['user:id,name,avatar,email,created_at', 'skills', 'professionalRole'])
             ->firstOrFail();
 
         $profile->workspaces_count = \App\Models\Workspace::whereHas('users', fn($q) => $q->where('users.id', $profile->user_id))->count();
@@ -204,8 +225,6 @@ class MarketplaceController extends Controller
             'reviews' => $reviews,
             'hasExistingChat' => $hasExistingChat,
             'existingChatId' => $existingChatId,
-            'hasExistingCollab' => $hasExistingCollab,
-            'existingCollabId' => $existingCollabId,
             'stats' => [
                 'member_since' => $profile->user->created_at->format('M Y'),
                 'workspaces_count' => $profile->workspaces_count,
@@ -219,7 +238,39 @@ class MarketplaceController extends Controller
      */
     public function projectJson(ProjectPost $project)
     {
-        $project->load('user:id,name,avatar,email');
-        return response()->json(['project' => $project]);
+        $user = Auth::user();
+        $project->load(['user:id,name,avatar,email', 'workspace:id,project_id']);
+
+        $res = [
+            'project' => $project,
+            'is_owner' => $user ? $project->user_id === $user->id : false,
+            'has_applied' => false,
+            'my_proposal' => null,
+            'proposals' => [],
+        ];
+
+        if ($user) {
+            if ($res['is_owner']) {
+                $res['proposals'] = $project->proposals()
+                    ->with([
+                        'freelancer:id,name,avatar', 
+                        'freelancer.freelancerProfile:id,user_id,professional_role_id,avatar',
+                        'freelancer.freelancerProfile.professionalRole'
+                    ])
+                    ->latest()
+                    ->get();
+            } else if ($user->usage_type === 'freelancer') {
+                $myProposal = $project->proposals()
+                    ->where('freelancer_id', $user->id)
+                    ->first();
+                
+                if ($myProposal) {
+                    $res['has_applied'] = true;
+                    $res['my_proposal'] = $myProposal;
+                }
+            }
+        }
+
+        return response()->json($res);
     }
 }

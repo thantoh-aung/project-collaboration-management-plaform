@@ -19,8 +19,8 @@ class ClientProfileController extends Controller
             $profile = ClientProfile::create(['user_id' => $user->id]);
         }
 
-        // Load the user relationship on the profile
-        $profile->load('user:id,name,avatar,email,email_verified_at,created_at');
+        // Load relationships
+        $profile->load(['user:id,name,avatar,email,email_verified_at,created_at', 'industry']);
 
         // Get client's posted projects
         $projects = ProjectPost::where('user_id', $user->id)
@@ -48,7 +48,7 @@ class ClientProfileController extends Controller
         $badges = [
             'email_verified' => $user->email_verified_at !== null,
             'has_website' => !empty($profile->website),
-            'profile_complete' => !empty($profile->company_name) && !empty($profile->industry) && !empty($profile->country),
+            'profile_complete' => !empty($profile->company_name) && !empty($profile->industry_id) && !empty($profile->country),
         ];
 
         // Check if the current viewer (if freelancer) can review this client
@@ -93,6 +93,8 @@ class ClientProfileController extends Controller
             $profile = ClientProfile::create(['user_id' => $user->id]);
         }
 
+        $profile->load('industry');
+
         return Inertia::render('Marketplace/ClientProfileEdit', [
             'profile' => $profile,
             'user' => $user->only(['id', 'name', 'avatar', 'avatar_url', 'job_title']),
@@ -105,7 +107,7 @@ class ClientProfileController extends Controller
 
         $data = $request->validate([
             'company_name' => 'nullable|string|max:255',
-            'industry' => 'nullable|string|max:255',
+            'industry_id' => 'required|exists:industries,id',
             'country' => 'nullable|string|max:100',
             'timezone' => 'nullable|string|max:100',
             'website' => 'nullable|url|max:500',
@@ -123,6 +125,6 @@ class ClientProfileController extends Controller
             $data
         );
 
-        return redirect()->route('marketplace.client-profile')->with('success', 'Profile updated successfully.');
+        return redirect()->route('client-profile')->with('success', 'Profile updated successfully.');
     }
 }

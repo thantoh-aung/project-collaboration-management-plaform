@@ -320,6 +320,14 @@ class User extends Authenticatable
     }
 
     /**
+     * Get the count of collaborations (unique workspaces the user is part of).
+     */
+    public function getCollaborationsCountAttribute(): int
+    {
+        return $this->workspaces()->count();
+    }
+
+    /**
      * Check if the user has access to a specific project.
      */
     public function hasProjectAccess(Project $project): bool

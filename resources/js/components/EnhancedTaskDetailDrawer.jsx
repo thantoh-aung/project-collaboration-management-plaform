@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { usePage } from '@inertiajs/react';
 import { X, User, Calendar, Tag, Paperclip, MessageSquare, Trash2, Upload, Download, Clock, Activity, AtSign, Send, Loader2, FileText } from 'lucide-react';
-import { useWorkspace } from '@/Context/WorkspaceContext';
+import { useWorkspace } from '@/context/WorkspaceContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { cn } from '@/lib/utils';
 import { router } from '@inertiajs/react';
 import axios from 'axios';
-import UserProfileLink from '@/Components/UserProfileLink';
+import UserProfileLink from '@/components/UserProfileLink';
 
 export default function EnhancedTaskDetailDrawer({
     task,
@@ -454,40 +454,40 @@ export default function EnhancedTaskDetailDrawer({
 
             {/* Drawer */}
             <div className={cn(
-                "fixed inset-y-0 right-0 z-50 w-full sm:w-[640px] bg-white shadow-2xl transform transition-transform duration-200 ease-out overflow-hidden flex flex-col",
+                "fixed inset-y-0 right-0 z-50 w-full sm:w-[640px] bg-[#0f172a] shadow-2xl transform transition-transform duration-200 ease-out overflow-hidden flex flex-col border-l border-white/10",
                 open ? "translate-x-0" : "translate-x-full"
             )}>
                 {/* Loading Overlay */}
                 {isDragging && (
-                    <div className="absolute inset-0 bg-white/80 z-50 flex items-center justify-center">
+                    <div className="absolute inset-0 bg-[#0f172a]/80 z-50 flex items-center justify-center">
                         <div className="flex flex-col items-center gap-3">
-                            <Loader2 className="h-8 w-8 text-blue-600 animate-spin" />
-                            <p className="text-sm text-slate-500">Updating task...</p>
+                            <Loader2 className="h-8 w-8 text-indigo-500 animate-spin" />
+                            <p className="text-sm text-white/50">Updating task...</p>
                         </div>
                     </div>
                 )}
 
                 {/* Header */}
-                <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 bg-white">
+                <div className="flex items-center justify-between px-5 py-3 border-b border-white/10 bg-[#0f172a]">
                     <div className="flex items-center gap-2">
-                        <Activity className={cn('h-5 w-5', currentGroupName === 'Complete' ? 'text-emerald-500' : 'text-slate-400')} />
-                        <h2 className="text-base font-semibold text-slate-900 truncate max-w-[400px]">{localTask.name}</h2>
+                        <Activity className={cn('h-5 w-5', currentGroupName === 'Complete' ? 'text-emerald-500' : 'text-white/40')} />
+                        <h2 className="text-base font-semibold text-white truncate max-w-[400px]">{localTask.name}</h2>
                     </div>
-                    <Button variant="ghost" size="icon" onClick={onClose} className="h-8 w-8 text-slate-500 hover:text-slate-700">
+                    <Button variant="ghost" size="icon" onClick={onClose} className="h-8 w-8 text-white/40 hover:text-white hover:bg-white/10">
                         <X className="h-4 w-4" />
                     </Button>
                 </div>
 
                 {/* Tabs */}
-                <div className="flex border-b px-5 bg-slate-50 border-slate-200">
+                <div className="flex border-b px-5 bg-[#0f172a] border-white/10">
                     {['details', 'activity'].map(tab => (
                         <button
                             key={tab}
                             className={cn(
                                 "px-4 py-3 text-sm font-medium border-b-2 transition-colors capitalize",
                                 activeTab === tab
-                                    ? "border-blue-600 text-blue-600 bg-white -mb-px"
-                                    : "border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-100/50"
+                                    ? "border-indigo-500 text-indigo-400 bg-white/5 -mb-px"
+                                    : "border-transparent text-white/50 hover:text-white hover:bg-white/5"
                             )}
                             onClick={() => setActiveTab(tab)}
                         >
@@ -503,14 +503,14 @@ export default function EnhancedTaskDetailDrawer({
                         <div className="p-5 space-y-5">
                             {/* Task Name */}
                             <div>
-                                <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block mb-1.5">Task Name</label>
+                                <label className="text-[11px] font-semibold text-white/50 uppercase tracking-wider block mb-1.5">Task Name</label>
                                 {isReadOnly ? (
-                                    <h3 className="text-base font-semibold">{localTask.name}</h3>
+                                    <h3 className="text-base font-semibold text-white">{localTask.name}</h3>
                                 ) : (
                                     <Input
                                         value={localTask.name || ''}
                                         onChange={(e) => updateTask({ name: e.target.value })}
-                                        className="font-medium"
+                                        className="font-medium bg-white/5 border-white/10 text-white placeholder:text-white/40 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/50"
                                         placeholder="Task name"
                                     />
                                 )}
@@ -520,22 +520,24 @@ export default function EnhancedTaskDetailDrawer({
                             <div className="grid grid-cols-2 gap-4">
                                 {/* Status */}
                                 <div>
-                                    <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block mb-1.5">
-                                        <Clock className="h-3 w-3 inline mr-1 text-slate-500" />Status
+                                    <label className="text-[11px] font-semibold text-white/50 uppercase tracking-wider block mb-1.5">
+                                        <Clock className="h-3 w-3 inline mr-1 text-white/40" />Status
                                     </label>
                                     {!canUpdateStatus ? (
                                         <>
                                             {console.log('❌ Status disabled - canUpdateStatus:', canUpdateStatus, 'isAssignedMember:', isAssignedMember, 'isAdmin:', isAdmin)}
-                                            <Badge variant="secondary">{currentGroupName}</Badge>
+                                            <Badge variant="secondary" className="bg-white/10 text-white/80 border-transparent hover:bg-white/20">{currentGroupName}</Badge>
                                         </>
                                     ) : (
                                         <>
                                             {console.log('✅ Status enabled - canUpdateStatus:', canUpdateStatus, 'isAssignedMember:', isAssignedMember, 'isAdmin:', isAdmin)}
                                             <Select value={localTask.group_id?.toString()} onValueChange={handleStatusChange}>
-                                                <SelectTrigger className="h-9 border-slate-200"><SelectValue /></SelectTrigger>
-                                                <SelectContent className="bg-white border-slate-200 shadow-xl">
+                                                <SelectTrigger className="h-9 bg-white/5 border-white/10 text-white hover:bg-white/10 focus:ring-indigo-500/50">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent className="bg-[#1e293b] border-white/10 text-white">
                                                     {taskGroups.map(g => (
-                                                        <SelectItem key={g.id} value={g.id.toString()}>{g.name}</SelectItem>
+                                                        <SelectItem key={g.id} value={g.id.toString()} className="focus:bg-white/10 focus:text-white">{g.name}</SelectItem>
                                                     ))}
                                                 </SelectContent>
                                             </Select>
@@ -545,21 +547,21 @@ export default function EnhancedTaskDetailDrawer({
 
                                 {/* Assignee */}
                                 <div>
-                                    <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block mb-1.5">
-                                        <User className="h-3 w-3 inline mr-1" />Assignee
+                                    <label className="text-[11px] font-semibold text-white/50 uppercase tracking-wider block mb-1.5">
+                                        <User className="h-3 w-3 inline mr-1 text-white/40" />Assignee
                                     </label>
                                     {!canReassign ? (
                                         localTask.assigned_to_user ? (
                                             <UserProfileLink userId={localTask.assigned_to_user.id}>
                                                 <div className="flex items-center gap-2">
-                                                    <Avatar className="h-6 w-6">
-                                                        <AvatarFallback className="text-xs bg-indigo-100 text-indigo-700">{localTask.assigned_to_user.name?.charAt(0)}</AvatarFallback>
+                                                    <Avatar className="h-6 w-6 border border-white/10">
+                                                        <AvatarFallback className="text-xs bg-indigo-500/20 text-indigo-400">{localTask.assigned_to_user.name?.charAt(0)}</AvatarFallback>
                                                     </Avatar>
-                                                    <span className="text-sm hover:text-[#4F46E5] transition-colors">{localTask.assigned_to_user.name}</span>
+                                                    <span className="text-sm text-white/80 hover:text-indigo-400 transition-colors">{localTask.assigned_to_user.name}</span>
                                                 </div>
                                             </UserProfileLink>
                                         ) : (
-                                            <span className="text-sm text-slate-500">Not assigned</span>
+                                            <span className="text-sm text-white/50">Not assigned</span>
                                         )
                                     ) : (
                                         <Select
@@ -612,12 +614,12 @@ export default function EnhancedTaskDetailDrawer({
                                                 }
                                             }}
                                         >
-                                            <SelectTrigger className="h-9 border-slate-200">
+                                            <SelectTrigger className="h-9 bg-white/5 border-white/10 text-white hover:bg-white/10 focus:ring-indigo-500/50">
                                                 <SelectValue placeholder="Select team member to assign" />
                                             </SelectTrigger>
-                                            <SelectContent className="bg-white border-slate-200 shadow-xl">
+                                            <SelectContent className="bg-[#1e293b] border-white/10 text-white">
                                                 {teamMembers.map(m => (
-                                                    <SelectItem key={m.id} value={m.id.toString()}>{m.name}</SelectItem>
+                                                    <SelectItem key={m.id} value={m.id.toString()} className="focus:bg-white/10 focus:text-white">{m.name}</SelectItem>
                                                 ))}
                                             </SelectContent>
                                         </Select>
@@ -626,33 +628,40 @@ export default function EnhancedTaskDetailDrawer({
 
                                 {/* Due Date */}
                                 <div>
-                                    <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block mb-1.5">
-                                        <Calendar className="h-3 w-3 inline mr-1" />Due Date
+                                    <label className="text-[11px] font-semibold text-white/50 uppercase tracking-wider block mb-1.5">
+                                        <Calendar className="h-3 w-3 inline mr-1 text-white/40" />Due Date
                                     </label>
                                     {!canChangeDueDate ? (
-                                        <span className="text-sm">{localTask.due_on ? new Date(localTask.due_on).toLocaleDateString() : 'No due date'}</span>
+                                        <span className="text-sm text-white/80">{localTask.due_on ? new Date(localTask.due_on).toLocaleDateString() : 'No due date'}</span>
                                     ) : (
-                                        <Input type="date" value={localTask.due_on ? localTask.due_on.split('T')[0]?.split(' ')[0] : ''} onChange={(e) => updateTask({ due_on: e.target.value || null })} className="h-9" />
+                                        <Input
+                                            type="date"
+                                            value={localTask.due_on ? localTask.due_on.split('T')[0]?.split(' ')[0] : ''}
+                                            onChange={(e) => updateTask({ due_on: e.target.value || null })}
+                                            className="h-9 bg-white/5 border-white/10 text-white [color-scheme:dark] focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/50"
+                                        />
                                     )}
                                 </div>
 
                                 {/* Priority */}
                                 <div>
-                                    <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block mb-1.5">
-                                        <Tag className="h-3 w-3 inline mr-1" />Priority
+                                    <label className="text-[11px] font-semibold text-white/50 uppercase tracking-wider block mb-1.5">
+                                        <Tag className="h-3 w-3 inline mr-1 text-white/40" />Priority
                                     </label>
                                     {!canChangePriority ? (
-                                        <Badge variant={localTask.priority === 'high' ? 'destructive' : localTask.priority === 'medium' ? 'default' : 'secondary'}>
+                                        <Badge variant={localTask.priority === 'high' ? 'destructive' : localTask.priority === 'medium' ? 'default' : 'secondary'} className={localTask.priority !== 'high' && localTask.priority !== 'medium' ? "bg-white/10 text-white/80 hover:bg-white/20 border-transparent" : "border-transparent"}>
                                             {localTask.priority || 'Normal'}
                                         </Badge>
                                     ) : (
                                         <Select value={localTask.priority || 'normal'} onValueChange={(v) => updateTask({ priority: v })}>
-                                            <SelectTrigger className="h-9 border-slate-200"><SelectValue /></SelectTrigger>
-                                            <SelectContent className="bg-white border-slate-200 shadow-xl">
-                                                <SelectItem value="low">Low</SelectItem>
-                                                <SelectItem value="normal">Normal</SelectItem>
-                                                <SelectItem value="medium">Medium</SelectItem>
-                                                <SelectItem value="high">High</SelectItem>
+                                            <SelectTrigger className="h-9 bg-white/5 border-white/10 text-white hover:bg-white/10 focus:ring-indigo-500/50">
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent className="bg-[#1e293b] border-white/10 text-white">
+                                                <SelectItem value="low" className="focus:bg-white/10 focus:text-white">Low</SelectItem>
+                                                <SelectItem value="normal" className="focus:bg-white/10 focus:text-white">Normal</SelectItem>
+                                                <SelectItem value="medium" className="focus:bg-white/10 focus:text-white">Medium</SelectItem>
+                                                <SelectItem value="high" className="focus:bg-white/10 focus:text-white">High</SelectItem>
                                             </SelectContent>
                                         </Select>
                                     )}
@@ -661,9 +670,9 @@ export default function EnhancedTaskDetailDrawer({
 
                             {/* Description */}
                             <div>
-                                <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block mb-1.5">Description</label>
+                                <label className="text-[11px] font-semibold text-white/50 uppercase tracking-wider block mb-1.5">Description</label>
                                 {isReadOnly ? (
-                                    <div className="text-sm text-slate-800 whitespace-pre-wrap bg-gray-50 p-3 rounded-lg min-h-[80px]">
+                                    <div className="text-sm text-white/80 whitespace-pre-wrap bg-white/5 p-3 rounded-lg min-h-[80px] border border-white/10">
                                         {localTask.description || 'No description'}
                                     </div>
                                 ) : (
@@ -672,7 +681,7 @@ export default function EnhancedTaskDetailDrawer({
                                         onChange={(e) => updateTask({ description: e.target.value })}
                                         placeholder="Add a description..."
                                         rows={4}
-                                        className="resize-none"
+                                        className="resize-none bg-white/5 border-white/10 text-white placeholder:text-white/40 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/50"
                                     />
                                 )}
                             </div>
@@ -680,25 +689,25 @@ export default function EnhancedTaskDetailDrawer({
 
                             {/* Attachments */}
                             <div>
-                                <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block mb-2">
-                                    <Paperclip className="h-3 w-3 inline mr-1" />
+                                <label className="text-[11px] font-semibold text-white/50 uppercase tracking-wider block mb-2">
+                                    <Paperclip className="h-3 w-3 inline mr-1 text-white/40" />
                                     Attachments ({localTask.attachments?.length || 0})
                                 </label>
 
                                 {localTask.attachments?.length > 0 && (
                                     <div className="space-y-1.5 mb-3">
                                         {localTask.attachments.map((att) => (
-                                            <div key={att.id} className="flex items-center justify-between p-2 border rounded-lg hover:bg-gray-50 text-sm">
+                                            <div key={att.id} className="flex items-center justify-between p-2 border border-white/10 rounded-lg bg-white/5 hover:bg-white/10 text-sm">
                                                 <div className="flex items-center gap-2 min-w-0 flex-1">
-                                                    <Paperclip className="h-3.5 w-3.5 text-slate-500 flex-shrink-0" />
-                                                    <span className="truncate">{att.filename || att.original_name || 'File'}</span>
+                                                    <Paperclip className="h-3.5 w-3.5 text-white/40 flex-shrink-0" />
+                                                    <span className="truncate text-white/80">{att.filename || att.original_name || 'File'}</span>
                                                 </div>
                                                 <div className="flex items-center gap-1">
-                                                    <Button variant="ghost" size="sm" className="h-7 w-7 p-0" asChild>
+                                                    <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-white/50 hover:text-white hover:bg-white/10" asChild>
                                                         <a href={`/storage/${att.path}`} download><Download className="h-3.5 w-3.5" /></a>
                                                     </Button>
                                                     {canUploadAttachments && (
-                                                        <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-red-500 hover:text-red-700" onClick={() => handleDeleteAttachment(att.id)}>
+                                                        <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-red-500/70 hover:text-red-500 hover:bg-red-500/10" onClick={() => handleDeleteAttachment(att.id)}>
                                                             <Trash2 className="h-3.5 w-3.5" />
                                                         </Button>
                                                     )}
@@ -711,7 +720,7 @@ export default function EnhancedTaskDetailDrawer({
                                 {canUploadAttachments && (
                                     <>
                                         <input type="file" ref={fileInputRef} onChange={handleFileUpload} className="hidden" />
-                                        <Button variant="outline" size="sm" className="w-full h-8 text-xs" onClick={() => fileInputRef.current?.click()} disabled={uploadingFile}>
+                                        <Button variant="outline" size="sm" className="w-full h-8 text-xs bg-white/5 border-white/10 text-white/80 hover:bg-white/10 hover:text-white" onClick={() => fileInputRef.current?.click()} disabled={uploadingFile}>
                                             {uploadingFile ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <Upload className="h-3.5 w-3.5 mr-1.5" />}
                                             {uploadingFile ? 'Uploading...' : 'Upload File'}
                                         </Button>
@@ -721,18 +730,18 @@ export default function EnhancedTaskDetailDrawer({
 
                             {/* Comments */}
                             <div>
-                                <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block mb-2">
-                                    <MessageSquare className="h-3 w-3 inline mr-1" />
+                                <label className="text-[11px] font-semibold text-white/50 uppercase tracking-wider block mb-2">
+                                    <MessageSquare className="h-3 w-3 inline mr-1 text-white/40" />
                                     Comments ({localTask.comments?.length || 0})
                                 </label>
 
-                                <div className="space-y-3 mb-3 max-h-[300px] overflow-y-auto">
+                                <div className="space-y-3 mb-3 max-h-[300px] overflow-y-auto pr-2">
                                     {localTask.comments?.length > 0 ? (
                                         localTask.comments.map((comment) => (
                                             <div key={comment.id} className="flex gap-2.5">
                                                 <UserProfileLink userId={comment.user?.id}>
-                                                    <Avatar className="h-7 w-7 flex-shrink-0">
-                                                        <AvatarFallback className="text-[10px] bg-indigo-100 text-indigo-700 font-medium">
+                                                    <Avatar className="h-7 w-7 flex-shrink-0 border border-white/10">
+                                                        <AvatarFallback className="text-[10px] bg-indigo-500/20 text-indigo-400 font-medium">
                                                             {comment.user?.name?.charAt(0)?.toUpperCase() || 'U'}
                                                         </AvatarFallback>
                                                     </Avatar>
@@ -740,18 +749,18 @@ export default function EnhancedTaskDetailDrawer({
                                                 <div className="flex-1 min-w-0">
                                                     <div className="flex items-center gap-2 mb-0.5">
                                                         <UserProfileLink userId={comment.user?.id}>
-                                                            <span className="font-medium text-sm text-gray-800 hover:text-[#4F46E5] transition-colors">{comment.user?.name || 'Unknown'}</span>
+                                                            <span className="font-medium text-sm text-white/80 hover:text-indigo-400 transition-colors">{comment.user?.name || 'Unknown'}</span>
                                                         </UserProfileLink>
-                                                        <span className="text-[11px] text-slate-500">
+                                                        <span className="text-[11px] text-white/40">
                                                             {new Date(comment.created_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                                                         </span>
                                                     </div>
-                                                    <p className="text-sm text-slate-800 bg-gray-50 px-3 py-2 rounded-lg">{comment.body}</p>
+                                                    <p className="text-sm text-white/90 bg-white/5 border border-white/5 px-3 py-2 rounded-lg">{comment.body}</p>
                                                 </div>
                                             </div>
                                         ))
                                     ) : (
-                                        <p className="text-sm text-slate-500 text-center py-3">No comments yet</p>
+                                        <p className="text-sm text-white/40 text-center py-3">No comments yet</p>
                                     )}
                                     <div ref={commentsEndRef} />
                                 </div>
@@ -760,10 +769,10 @@ export default function EnhancedTaskDetailDrawer({
                                 {canComment && (
                                     <div className="relative">
                                         {showMentions && (
-                                            <div className="absolute bottom-full mb-1 w-full bg-white border rounded-lg shadow-lg max-h-32 overflow-y-auto z-10">
+                                            <div className="absolute bottom-full mb-1 w-full bg-[#1e293b] border border-white/10 rounded-lg shadow-lg max-h-32 overflow-y-auto z-10 text-white">
                                                 {teamMembers.map(m => (
-                                                    <button key={m.id} className="w-full px-3 py-1.5 text-left text-sm hover:bg-gray-50 flex items-center gap-2" onClick={() => insertMention(m.name)}>
-                                                        <AtSign className="h-3 w-3 text-slate-500" />{m.name}
+                                                    <button key={m.id} className="w-full px-3 py-1.5 text-left text-sm hover:bg-white/10 flex items-center gap-2" onClick={() => insertMention(m.name)}>
+                                                        <AtSign className="h-3 w-3 text-white/40" />{m.name}
                                                     </button>
                                                 ))}
                                             </div>
@@ -776,9 +785,9 @@ export default function EnhancedTaskDetailDrawer({
                                                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleCommentSubmit(); } }}
                                                 placeholder="Write a comment... (@ to mention)"
                                                 rows={2}
-                                                className="resize-none flex-1 text-sm"
+                                                className="resize-none flex-1 text-sm bg-white/5 border-white/10 text-white placeholder:text-white/40 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/50"
                                             />
-                                            <Button size="sm" onClick={handleCommentSubmit} disabled={!commentText.trim() || isSubmitting} className="self-end h-8 px-3">
+                                            <Button size="sm" onClick={handleCommentSubmit} disabled={!commentText.trim() || isSubmitting} className="self-end h-8 px-3 bg-indigo-500 hover:bg-indigo-600 text-white">
                                                 {isSubmitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
                                             </Button>
                                         </div>
@@ -793,23 +802,23 @@ export default function EnhancedTaskDetailDrawer({
                                 {/* Show comments as activity */}
                                 {localTask.comments?.map((comment) => (
                                     <div key={comment.id} className="flex gap-3">
-                                        <Avatar className="h-7 w-7 flex-shrink-0">
-                                            <AvatarFallback className="text-[10px] bg-blue-100 text-blue-700">{comment.user?.name?.charAt(0) || 'U'}</AvatarFallback>
+                                        <Avatar className="h-7 w-7 flex-shrink-0 border border-white/10">
+                                            <AvatarFallback className="text-[10px] bg-indigo-500/20 text-indigo-400">{comment.user?.name?.charAt(0) || 'U'}</AvatarFallback>
                                         </Avatar>
                                         <div className="flex-1">
-                                            <p className="text-sm"><span className="font-medium">{comment.user?.name}</span> commented</p>
-                                            <p className="text-xs text-slate-500 mt-0.5">{comment.body}</p>
-                                            <p className="text-[11px] text-slate-500 mt-0.5">{new Date(comment.created_at).toLocaleString()}</p>
+                                            <p className="text-sm text-white/50"><span className="font-medium text-white/90">{comment.user?.name}</span> commented</p>
+                                            <p className="text-xs text-white/80 mt-0.5">{comment.body}</p>
+                                            <p className="text-[11px] text-white/40 mt-0.5">{new Date(comment.created_at).toLocaleString()}</p>
                                         </div>
                                     </div>
                                 ))}
                                 <div className="flex gap-3">
-                                    <div className="h-7 w-7 rounded-full bg-gray-100 flex items-center justify-center flex-shrink-0">
-                                        <Activity className="h-3.5 w-3.5 text-slate-500" />
+                                    <div className="h-7 w-7 rounded-full bg-white/5 border border-white/10 flex items-center justify-center flex-shrink-0">
+                                        <Activity className="h-3.5 w-3.5 text-white/40" />
                                     </div>
                                     <div className="flex-1">
-                                        <p className="text-sm"><span className="font-medium">Task created</span> by {localTask.created_by_user?.name || 'Unknown'}</p>
-                                        <p className="text-[11px] text-slate-500">{localTask.created_at ? new Date(localTask.created_at).toLocaleString() : ''}</p>
+                                        <p className="text-sm text-white/50"><span className="font-medium text-white/90">Task created</span> by {localTask.created_by_user?.name || 'Unknown'}</p>
+                                        <p className="text-[11px] text-white/40">{localTask.created_at ? new Date(localTask.created_at).toLocaleString() : ''}</p>
                                     </div>
                                 </div>
                             </div>
@@ -819,11 +828,11 @@ export default function EnhancedTaskDetailDrawer({
 
                 {/* Footer */}
                 {!isReadOnly && (
-                    <div className="border-t px-5 py-3 bg-gray-50/80 flex items-center justify-between">
-                        <Button variant="ghost" size="sm" className="text-red-600 hover:text-red-700 hover:bg-red-50 h-8" onClick={handleDeleteTask}>
+                    <div className="border-t border-white/10 px-5 py-3 bg-[#0f172a] flex items-center justify-between">
+                        <Button variant="ghost" size="sm" className="text-red-500/80 hover:text-red-500 hover:bg-red-500/10 h-8" onClick={handleDeleteTask}>
                             <Trash2 className="h-3.5 w-3.5 mr-1.5" />Delete
                         </Button>
-                        <Button size="sm" variant="outline" onClick={onClose} className="h-8">Close</Button>
+                        <Button size="sm" variant="outline" onClick={onClose} className="h-8 bg-white/5 border-white/10 text-white hover:bg-white/10 hover:text-white">Close</Button>
                     </div>
                 )}
             </div>

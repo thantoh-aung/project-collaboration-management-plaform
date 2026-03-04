@@ -1,13 +1,13 @@
 import { Head, Link, useForm, router } from '@inertiajs/react';
-import MainLayout from '@/Layouts/MainLayout';
+import MainLayout from '@/layouts/MainLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import CreateTaskModal from '@/Components/CreateTaskModal';
-import EnhancedTaskDetailDrawer from '@/Components/EnhancedTaskDetailDrawer';
-import TaskCard from '@/Components/TaskCard';
-import { useWorkspace } from '@/Context/WorkspaceContext';
+import CreateTaskModal from '@/components/CreateTaskModal';
+import EnhancedTaskDetailDrawer from '@/components/EnhancedTaskDetailDrawer';
+import TaskCard from '@/components/TaskCard';
+import { useWorkspace } from '@/context/WorkspaceContext';
 import {
   Select,
   SelectContent,

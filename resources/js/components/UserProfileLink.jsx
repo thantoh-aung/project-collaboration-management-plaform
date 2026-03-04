@@ -1,5 +1,5 @@
 import React from 'react';
-import { useProfile } from '@/Context/ProfileContext';
+import { useProfile } from '@/context/ProfileContext';
 import { cn } from '@/lib/utils';
 
 /**

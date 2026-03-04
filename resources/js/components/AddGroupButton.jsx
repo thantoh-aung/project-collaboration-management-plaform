@@ -11,7 +11,7 @@ export default function AddGroupButton({ onAddGroup, canEdit = true }) {
 
     const handleAddGroup = async () => {
         if (!groupName.trim()) return;
-        
+
         try {
             await onAddGroup({ name: groupName.trim() });
             setGroupName('');
@@ -27,11 +27,11 @@ export default function AddGroupButton({ onAddGroup, canEdit = true }) {
 
     if (isAdding) {
         return (
-            <Card className="w-full border-2 border-dashed border-gray-300 bg-gray-50">
+            <Card className="w-full border-2 border-dashed border-white/10 bg-[#0f172a]/50 text-white">
                 <CardContent className="p-3">
                     <div className="flex items-center gap-2 mb-3">
-                        <Plus className="h-4 w-4 text-gray-500" />
-                        <h3 className="font-semibold text-sm text-gray-700">New Group</h3>
+                        <Plus className="h-4 w-4 text-white/50" />
+                        <h3 className="font-semibold text-sm text-white/90">New Group</h3>
                         <Button
                             variant="ghost"
                             size="sm"
@@ -39,12 +39,12 @@ export default function AddGroupButton({ onAddGroup, canEdit = true }) {
                                 setIsAdding(false);
                                 setGroupName('');
                             }}
-                            className="ml-auto h-6 w-6 p-0 hover:bg-gray-200"
+                            className="ml-auto h-6 w-6 p-0 text-white/50 hover:text-white hover:bg-white/10"
                         >
                             <X className="h-3 w-3" />
                         </Button>
                     </div>
-                    
+
                     <Input
                         value={groupName}
                         onChange={(e) => setGroupName(e.target.value)}
@@ -57,15 +57,15 @@ export default function AddGroupButton({ onAddGroup, canEdit = true }) {
                             }
                         }}
                         placeholder="Group name..."
-                        className="mb-2"
+                        className="mb-2 bg-white/5 border-white/10 text-white placeholder:text-white/40 focus-visible:ring-indigo-500/50"
                         autoFocus
                     />
-                    
+
                     <div className="flex gap-2">
                         <Button
                             size="sm"
                             onClick={handleAddGroup}
-                            className="text-xs"
+                            className="text-xs bg-indigo-500 hover:bg-indigo-600 text-white"
                             disabled={!groupName.trim()}
                         >
                             Create
@@ -77,7 +77,7 @@ export default function AddGroupButton({ onAddGroup, canEdit = true }) {
                                 setIsAdding(false);
                                 setGroupName('');
                             }}
-                            className="text-xs"
+                            className="text-xs border-white/10 bg-transparent text-white/70 hover:bg-white/10 hover:text-white"
                         >
                             Cancel
                         </Button>
@@ -88,13 +88,13 @@ export default function AddGroupButton({ onAddGroup, canEdit = true }) {
     }
 
     return (
-        <Card 
-            className="w-full border-2 border-dashed border-gray-300 bg-gray-50 cursor-pointer hover:border-gray-400 hover:bg-gray-100 transition-colors"
+        <Card
+            className="w-full border-2 border-dashed border-white/10 bg-white/5 cursor-pointer hover:border-indigo-500/30 hover:bg-white/10 transition-all duration-200 group"
             onClick={() => setIsAdding(true)}
         >
-            <CardContent className="p-8 text-center">
-                <Plus className="h-6 w-6 text-gray-400 mx-auto mb-2" />
-                <p className="text-sm text-gray-500">Add Group</p>
+            <CardContent className="p-8 text-center h-full flex flex-col items-center justify-center min-h-[140px]">
+                <Plus className="h-6 w-6 text-white/40 group-hover:text-indigo-400 group-hover:scale-110 transition-all duration-200 mb-2" />
+                <p className="text-sm font-medium text-white/50 group-hover:text-white/80 transition-colors">Add Group</p>
             </CardContent>
         </Card>
     );

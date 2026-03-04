@@ -4,9 +4,14 @@ import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Eye, EyeOff, Lock, Mail, User, Briefcase, Users, Building, CheckCircle, Search, Code, UserCheck } from 'lucide-react';
+import { Eye, EyeOff, Lock, Mail, User, Users, CheckCircle, Search, Code, ArrowRight, ArrowLeft, Shield, Zap } from 'lucide-react';
+import { motion } from 'framer-motion';
+
+const fadeUp = {
+    hidden: { opacity: 0, y: 20 },
+    visible: (i = 0) => ({ opacity: 1, y: 0, transition: { delay: i * 0.08, duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } }),
+};
 
 const usageTypes = [
     {
@@ -14,18 +19,14 @@ const usageTypes = [
         label: 'Client',
         description: 'I want to hire freelancers for my projects',
         icon: Search,
-        accentColor: '#4F46E5',
-        bgColor: 'bg-[rgba(79,70,229,0.08)]',
-        borderClass: 'border-[#4F46E5]',
+        accent: 'indigo',
     },
     {
         value: 'freelancer',
         label: 'Freelancer',
         description: 'I want to offer my services and find clients',
         icon: Code,
-        accentColor: '#14B8A6',
-        bgColor: 'bg-[rgba(20,184,166,0.08)]',
-        borderClass: 'border-[#14B8A6]',
+        accent: 'emerald',
     },
 ];
 
@@ -49,323 +50,337 @@ export default function Register({ invitation, flash }) {
     const checkPasswordStrength = (password) => {
         let strength = 0;
         const feedback = [];
-
         if (password.length >= 8) { strength += 20; } else { feedback.push('At least 8 characters'); }
         if (/[a-z]/.test(password)) { strength += 20; } else { feedback.push('One lowercase letter'); }
         if (/[A-Z]/.test(password)) { strength += 20; } else { feedback.push('One uppercase letter'); }
         if (/\d/.test(password)) { strength += 20; } else { feedback.push('One number'); }
         if (/[@$!%*?&]/.test(password)) { strength += 20; } else { feedback.push('One special character (@$!%*?&)'); }
-
         setPasswordStrength(strength);
         setPasswordFeedback(feedback);
     };
 
     useEffect(() => {
-        if (data.password) { checkPasswordStrength(data.password); }
+        if (data.password) checkPasswordStrength(data.password);
         else { setPasswordStrength(0); setPasswordFeedback([]); }
     }, [data.password]);
 
     useEffect(() => {
         window.axios.get('/sanctum/csrf-cookie').then(() => { });
-        const interval = setInterval(() => {
-            window.axios.get('/sanctum/csrf-cookie').then(() => { });
-        }, 2 * 60 * 1000);
+        const interval = setInterval(() => { window.axios.get('/sanctum/csrf-cookie').then(() => { }); }, 2 * 60 * 1000);
         return () => clearInterval(interval);
     }, []);
 
-    const submit = (e) => {
-        e.preventDefault();
-        post(route('register'));
-    };
+    const submit = (e) => { e.preventDefault(); post(route('register')); };
+
+    const strengthColor = passwordStrength <= 40 ? 'red' : passwordStrength <= 60 ? 'amber' : passwordStrength <= 80 ? 'indigo' : 'emerald';
+    const strengthLabel = passwordStrength <= 40 ? 'Weak' : passwordStrength <= 60 ? 'Fair' : passwordStrength <= 80 ? 'Good' : 'Strong';
 
     return (
         <>
             <Head title="Sign Up - CollabTool" />
-            <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex">
-                {/* Left Side - Branding Area */}
-                <div className="hidden lg:flex lg:w-1/2 bg-[#4F46E5] rounded-2xl m-4 text-white p-12 flex-col justify-center relative overflow-hidden">
-                    <div className="absolute inset-0 opacity-10">
-                        <div className="absolute top-20 -left-20 w-72 h-72 bg-white rounded-full blur-3xl"></div>
-                        <div className="absolute bottom-20 right-10 w-96 h-96 bg-white rounded-full blur-3xl"></div>
-                    </div>
-                    <div className="max-w-md mx-auto relative z-10">
-                        <div className="flex items-center gap-3 mb-8">
-                            <div className="h-12 w-12 bg-white/20 rounded-xl flex items-center justify-center">
-                                <Users className="h-6 w-6" />
-                            </div>
-                            <h1 className="text-3xl font-bold">CollabTool</h1>
-                        </div>
+            <div className="min-h-screen bg-[#0B0F14] flex items-center justify-center p-4 md:p-8 relative overflow-hidden">
 
-                        <blockquote className="text-2xl font-light mb-6 italic">
-                            "Simplified Collaboration for Modern Teams"
-                        </blockquote>
-                        <p className="text-indigo-100 mb-8 text-lg">
-                            Experience the future of project management with our intuitive platform designed for seamless teamwork and exceptional results.
-                        </p>
-
-                        <div className="space-y-4">
-                            {['Unlimited projects and tasks', 'Real-time collaboration', 'Advanced time tracking', 'Detailed reporting & analytics', 'No credit card required'].map((item) => (
-                                <div key={item} className="flex items-center gap-3">
-                                    <CheckCircle className="h-5 w-5 text-emerald-300" />
-                                    <span className="text-indigo-100">{item}</span>
-                                </div>
-                            ))}
-                        </div>
-
-                        <div className="mt-8 p-4 bg-white/10 rounded-xl border border-white/10">
-                            <div className="flex items-center gap-2 mb-2">
-                                <div className="flex -space-x-2">
-                                    <div className="h-8 w-8 rounded-full bg-indigo-300 border-2 border-white/20"></div>
-                                    <div className="h-8 w-8 rounded-full bg-indigo-200 border-2 border-white/20"></div>
-                                    <div className="h-8 w-8 rounded-full bg-teal-300 border-2 border-white/20"></div>
-                                </div>
-                                <span className="text-sm text-indigo-100">Join 10,000+ teams</span>
-                            </div>
-                            <div className="flex items-center gap-1">
-                                {[1, 2, 3, 4, 5].map((star) => (
-                                    <svg key={star} className="h-4 w-4 text-yellow-300" fill="currentColor" viewBox="0 0 20 20">
-                                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                                    </svg>
-                                ))}
-                                <span className="text-sm text-indigo-100 ml-1">4.9/5 rating</span>
-                            </div>
-                        </div>
-                    </div>
+                {/* ── atmospheric background ── */}
+                <div className="fixed inset-0 pointer-events-none">
+                    <div className="absolute top-[-10%] left-1/2 -translate-x-1/2 w-[800px] h-[500px] bg-[radial-gradient(ellipse_at_center,_rgba(99,102,241,0.12)_0%,_transparent_70%)]" />
+                    <motion.div animate={{ y: [0, 15, 0] }} transition={{ duration: 14, repeat: Infinity, ease: 'easeInOut' }}
+                        className="absolute -top-24 -right-24 w-[400px] h-[400px] bg-indigo-600/8 rounded-full blur-[120px]" />
+                    <motion.div animate={{ y: [0, -12, 0] }} transition={{ duration: 18, repeat: Infinity, ease: 'easeInOut' }}
+                        className="absolute -bottom-32 -left-32 w-[450px] h-[450px] bg-purple-600/6 rounded-full blur-[140px]" />
                 </div>
 
-                {/* Right Side - Registration Form */}
-                <div className="flex-1 flex items-center justify-center p-8 bg-[#F8FAFC]">
-                    <div className="w-full max-w-lg">
-                        <div className="text-center mb-8">
-                            <div className="inline-flex items-center gap-2 mb-4">
-                                <div className="h-10 w-10 bg-[#4F46E5] rounded-xl flex items-center justify-center">
-                                    <Users className="h-5 w-5 text-white" />
+                {/* ── centered container card ── */}
+                <motion.div initial="hidden" animate="visible" variants={{ visible: { transition: { staggerChildren: 0.06 } } }}
+                    className="relative z-10 w-full max-w-4xl bg-white/[0.04] backdrop-blur-xl border border-white/10 rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.6)] overflow-hidden"
+                >
+                    <div className="grid lg:grid-cols-[40%_60%]">
+
+                        {/* ── LEFT: branding ── */}
+                        <div className="hidden lg:flex flex-col justify-center p-10 relative overflow-hidden bg-gradient-to-br from-indigo-600/20 to-purple-600/10 border-r border-white/[0.06]">
+                            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_left,_rgba(99,102,241,0.15)_0%,_transparent_60%)] pointer-events-none" />
+
+                            <div className="relative z-10">
+                                <motion.div variants={fadeUp} custom={0} className="flex items-center gap-3 mb-8">
+                                    <div className="h-10 w-10 bg-indigo-500/20 border border-indigo-500/20 rounded-xl flex items-center justify-center">
+                                        <Users className="h-5 w-5 text-indigo-400" />
+                                    </div>
+                                    <span className="text-xl font-bold text-white">Collab<span className="text-indigo-400">Tool</span></span>
+                                </motion.div>
+
+                                <motion.blockquote variants={fadeUp} custom={1} className="text-xl font-light text-white/80 italic mb-4 leading-snug">
+                                    "Simplified Collaboration for Modern Teams"
+                                </motion.blockquote>
+                                <motion.p variants={fadeUp} custom={2} className="text-white/50 text-sm mb-8 leading-relaxed">
+                                    Experience the future of project management with our intuitive platform.
+                                </motion.p>
+
+                                <div className="space-y-3">
+                                    {['Unlimited projects', 'Real-time collaboration', 'Advanced time tracking', 'No credit card required'].map((item, i) => (
+                                        <motion.div key={i} variants={fadeUp} custom={3 + i} className="flex items-center gap-2.5">
+                                            <CheckCircle className="h-4 w-4 text-emerald-400 flex-shrink-0" />
+                                            <span className="text-sm text-white/50">{item}</span>
+                                        </motion.div>
+                                    ))}
                                 </div>
-                                <span className="text-2xl font-bold text-[#0F172A]">CollabTool</span>
-                            </div>
-                            {invitation ? (
-                                <>
-                                    <h2 className="text-3xl font-bold tracking-tighter text-[#0F172A] mb-2">Join Your Team</h2>
-                                    <p className="text-[#64748B]">
-                                        You were invited to join <span className="font-semibold text-[#4F46E5]">{invitation.workspace?.name}</span>.
-                                        All invited users register as <span className="font-semibold text-[#4F46E5]">Freelancers</span>.
-                                    </p>
-                                </>
-                            ) : step === 1 ? (
-                                <>
-                                    <h2 className="text-3xl font-bold tracking-tighter text-[#0F172A] mb-2">How will you use CollabTool?</h2>
-                                    <p className="text-[#64748B]">Choose your role to get started</p>
-                                </>
-                            ) : (
-                                <>
-                                    <h2 className="text-3xl font-bold tracking-tighter text-[#0F172A] mb-2">Create Your Account</h2>
-                                    <p className="text-[#64748B]">
-                                        Signing up as <span className="font-semibold text-[#4F46E5] capitalize">{data.usage_type?.replace('_', ' ')}</span>
-                                        <button onClick={() => setStep(1)} className="ml-2 text-sm text-[#94A3B8] hover:text-[#4F46E5] underline">Change</button>
-                                    </p>
-                                </>
-                            )}
-                        </div>
 
-                        {/* Step indicators */}
-                        {!invitation && (
-                            <div className="flex items-center justify-center gap-2 mb-6">
-                                <div className={`h-2 w-12 rounded-full transition-all ${step >= 1 ? 'bg-[#4F46E5]' : 'bg-[#E2E8F0]'}`} />
-                                <div className={`h-2 w-12 rounded-full transition-all ${step >= 2 ? 'bg-[#4F46E5]' : 'bg-[#E2E8F0]'}`} />
-                            </div>
-                        )}
-
-                        {flash?.info && (
-                            <div className="mb-6 p-4 bg-[rgba(79,70,229,0.05)] border border-[rgba(79,70,229,0.2)] rounded-lg">
-                                <p className="text-[#4F46E5] text-sm">{flash.info}</p>
-                            </div>
-                        )}
-
-                        {errors.usage_type && (
-                            <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
-                                <p className="text-red-600 text-sm">{errors.usage_type}</p>
-                            </div>
-                        )}
-
-                        {/* Step 1: Choose usage type */}
-                        {!invitation && step === 1 && (
-                            <div className="space-y-4">
-                                {usageTypes.map((type) => {
-                                    const Icon = type.icon;
-                                    const isSelected = data.usage_type === type.value;
-                                    return (
-                                        <button
-                                            key={type.value}
-                                            type="button"
-                                            onClick={() => {
-                                                setData('usage_type', type.value);
-                                                setStep(2);
-                                            }}
-                                            className={`w-full p-5 rounded-[10px] border-2 text-left transition-all duration-200 hover:shadow-md ${isSelected
-                                                ? `${type.borderClass} ${type.bgColor}`
-                                                : 'border-[#E2E8F0] bg-white hover:border-[#CBD5E1]'
-                                                }`}
-                                        >
-                                            <div className="flex items-center gap-4">
-                                                <div className={`h-12 w-12 rounded-xl flex items-center justify-center`} style={{ backgroundColor: type.accentColor }}>
-                                                    <Icon className="h-6 w-6 text-white" />
-                                                </div>
-                                                <div className="flex-1">
-                                                    <h3 className="font-semibold text-[#0F172A] text-lg">{type.label}</h3>
-                                                    <p className="text-sm text-[#64748B] mt-0.5">{type.description}</p>
-                                                </div>
-                                                <div className={`h-5 w-5 rounded-full border-2 flex items-center justify-center ${isSelected ? type.borderClass + ' bg-white' : 'border-[#CBD5E1]'}`}>
-                                                    {isSelected && <div className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: type.accentColor }} />}
-                                                </div>
-                                            </div>
-                                        </button>
-                                    );
-                                })}
-
-                                <div className="mt-6 text-center">
-                                    <p className="text-sm text-[#64748B]">
-                                        Already have an account?{' '}
-                                        <Link href={route('login')} className="text-[#4F46E5] hover:text-[#4338CA] font-medium">
-                                            Sign in here
-                                        </Link>
-                                    </p>
-                                </div>
-                            </div>
-                        )}
-
-                        {/* Step 2: Registration form */}
-                        {(step === 2 || invitation) && (
-                            <>
-                                <Card className="bg-white border border-[#E2E8F0]">
-                                    <CardContent className="p-8">
-                                        <form onSubmit={submit} className="space-y-5">
-                                            <div className="grid grid-cols-2 gap-4">
-                                                <div className="space-y-2">
-                                                    <Label htmlFor="first_name" className="text-sm font-medium text-[#0F172A]">First Name</Label>
-                                                    <div className="relative">
-                                                        <User className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-[#94A3B8]" />
-                                                        <Input id="first_name" type="text" value={data.first_name} onChange={(e) => setData('first_name', e.target.value)} placeholder="John" className="pl-10 h-11 bg-white border-[#E2E8F0] text-[#0F172A] rounded-lg focus:border-[#4F46E5] focus:ring-2 focus:ring-[rgba(79,70,229,0.15)] placeholder-[#94A3B8]" />
-                                                    </div>
-                                                    {errors.first_name && <p className="text-red-500 text-xs">{errors.first_name}</p>}
-                                                </div>
-                                                <div className="space-y-2">
-                                                    <Label htmlFor="last_name" className="text-sm font-medium text-[#0F172A]">Last Name</Label>
-                                                    <div className="relative">
-                                                        <User className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-[#94A3B8]" />
-                                                        <Input id="last_name" type="text" value={data.last_name} onChange={(e) => setData('last_name', e.target.value)} placeholder="Doe" className="pl-10 h-11 bg-white border-[#E2E8F0] text-[#0F172A] rounded-lg focus:border-[#4F46E5] focus:ring-2 focus:ring-[rgba(79,70,229,0.15)] placeholder-[#94A3B8]" />
-                                                    </div>
-                                                    {errors.last_name && <p className="text-red-500 text-xs">{errors.last_name}</p>}
-                                                </div>
-                                            </div>
-
-                                            <div className="space-y-2">
-                                                <Label htmlFor="email" className="text-sm font-medium text-[#0F172A]">Email</Label>
-                                                <div className="relative">
-                                                    <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-[#94A3B8]" />
-                                                    <Input id="email" type="email" value={data.email} onChange={(e) => setData('email', e.target.value)} placeholder="john@company.com" disabled={!!invitation} className="pl-10 h-11 bg-white border-[#E2E8F0] text-[#0F172A] rounded-lg focus:border-[#4F46E5] focus:ring-2 focus:ring-[rgba(79,70,229,0.15)] disabled:bg-[#F1F5F9] disabled:text-[#94A3B8] placeholder-[#94A3B8]" />
-                                                </div>
-                                                {errors.email && <p className="text-red-500 text-xs">{errors.email}</p>}
-                                            </div>
-
-                                            <div className="space-y-2">
-                                                <Label htmlFor="password" className="text-sm font-medium text-[#0F172A]">Password</Label>
-                                                <div className="relative">
-                                                    <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-[#94A3B8]" />
-                                                    <Input
-                                                        id="password"
-                                                        type={showPassword ? 'text' : 'password'}
-                                                        value={data.password}
-                                                        onChange={(e) => setData('password', e.target.value)}
-                                                        placeholder="••••••••"
-                                                        className="pl-10 pr-10 h-11 bg-white border-[#E2E8F0] text-[#0F172A] rounded-lg focus:border-[#4F46E5] focus:ring-2 focus:ring-[rgba(79,70,229,0.15)] placeholder-[#94A3B8]"
-                                                    />
-                                                    <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 transform -translate-y-1/2 text-[#94A3B8] hover:text-[#64748B]">
-                                                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                                                    </button>
-                                                </div>
-
-                                                {/* Password Strength Indicator */}
-                                                {data.password && (
-                                                    <div className="mt-2">
-                                                        <div className="flex items-center justify-between mb-1">
-                                                            <span className="text-xs text-[#94A3B8]">Password Strength</span>
-                                                            <span className={`text-xs font-medium ${passwordStrength <= 40 ? 'text-red-500' :
-                                                                passwordStrength <= 60 ? 'text-amber-500' :
-                                                                    passwordStrength <= 80 ? 'text-[#4F46E5]' :
-                                                                        'text-emerald-600'
-                                                                }`}>
-                                                                {passwordStrength <= 40 ? 'Weak' :
-                                                                    passwordStrength <= 60 ? 'Fair' :
-                                                                        passwordStrength <= 80 ? 'Good' :
-                                                                            'Strong'}
-                                                            </span>
-                                                        </div>
-                                                        <div className="w-full bg-[#E2E8F0] rounded-full h-2">
-                                                            <div
-                                                                className={`h-2 rounded-full transition-all duration-300 ${passwordStrength <= 40 ? 'bg-red-500' :
-                                                                    passwordStrength <= 60 ? 'bg-amber-500' :
-                                                                        passwordStrength <= 80 ? 'bg-[#4F46E5]' :
-                                                                            'bg-emerald-500'
-                                                                    }`}
-                                                                style={{ width: `${passwordStrength}%` }}
-                                                            />
-                                                        </div>
-                                                        {passwordFeedback.length > 0 && (
-                                                            <div className="mt-2 text-xs text-[#94A3B8]">
-                                                                <p className="font-medium mb-1">Password must contain:</p>
-                                                                <ul className="space-y-1">
-                                                                    {passwordFeedback.map((item, index) => (
-                                                                        <li key={index} className="flex items-center gap-1">
-                                                                            <div className="w-1 h-1 bg-[#94A3B8] rounded-full" />
-                                                                            {item}
-                                                                        </li>
-                                                                    ))}
-                                                                </ul>
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                )}
-
-                                                {errors.password && <p className="text-red-500 text-xs mt-1">{errors.password}</p>}
-                                            </div>
-
-                                            <div className="space-y-2">
-                                                <Label htmlFor="password_confirmation" className="text-sm font-medium text-[#0F172A]">Confirm Password</Label>
-                                                <div className="relative">
-                                                    <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-[#94A3B8]" />
-                                                    <Input id="password_confirmation" type={showConfirmPassword ? 'text' : 'password'} value={data.password_confirmation} onChange={(e) => setData('password_confirmation', e.target.value)} placeholder="••••••••" className="pl-10 pr-10 h-11 bg-white border-[#E2E8F0] text-[#0F172A] rounded-lg focus:border-[#4F46E5] focus:ring-2 focus:ring-[rgba(79,70,229,0.15)] placeholder-[#94A3B8]" />
-                                                    <button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)} className="absolute right-3 top-1/2 transform -translate-y-1/2 text-[#94A3B8] hover:text-[#64748B]">
-                                                        {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                                                    </button>
-                                                </div>
-                                                {errors.password_confirmation && <p className="text-red-500 text-xs">{errors.password_confirmation}</p>}
-                                            </div>
-
-                                            <Button type="submit" className="w-full h-12 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] text-white font-semibold text-lg transition-colors" disabled={processing}>
-                                                {processing ? 'Creating account...' : 'Create Your Free Account'}
-                                            </Button>
-                                        </form>
-
-                                        <div className="mt-6 text-center">
-                                            <p className="text-sm text-[#64748B]">
-                                                Already have an account?{' '}
-                                                <Link href={route('login')} className="text-[#4F46E5] hover:text-[#4338CA] font-medium">Sign in here</Link>
-                                            </p>
+                                <motion.div variants={fadeUp} custom={7} className="mt-8 p-4 bg-white/5 border border-white/10 rounded-xl">
+                                    <div className="flex items-center gap-2 mb-2">
+                                        <div className="flex -space-x-2">
+                                            <div className="h-7 w-7 rounded-full bg-indigo-500/40 border-2 border-[#0B0F14]" />
+                                            <div className="h-7 w-7 rounded-full bg-purple-500/40 border-2 border-[#0B0F14]" />
+                                            <div className="h-7 w-7 rounded-full bg-emerald-500/40 border-2 border-[#0B0F14]" />
                                         </div>
-                                    </CardContent>
-                                </Card>
-                            </>
-                        )}
-
-                        <div className="mt-6 text-center">
-                            <div className="inline-flex items-center gap-4 text-xs text-[#94A3B8]">
-                                <Badge variant="secondary" className="bg-emerald-50 text-emerald-600">✓ SSL Secured</Badge>
-                                <Badge variant="secondary" className="bg-blue-50 text-blue-600">✓ GDPR Compliant</Badge>
-                                <Badge variant="secondary" className="bg-[rgba(79,70,229,0.08)] text-[#4F46E5]">✓ Free to Start</Badge>
+                                        <span className="text-xs text-white/40">Join 10,000+ teams</span>
+                                    </div>
+                                    <div className="flex items-center gap-1">
+                                        {[1, 2, 3, 4, 5].map((star) => (
+                                            <svg key={star} className="h-3.5 w-3.5 text-amber-400" fill="currentColor" viewBox="0 0 20 20">
+                                                <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                                            </svg>
+                                        ))}
+                                        <span className="text-xs text-white/40 ml-1">4.9/5 rating</span>
+                                    </div>
+                                </motion.div>
                             </div>
                         </div>
+
+                        {/* ── RIGHT: registration form ── */}
+                        <div className="flex flex-col justify-center p-8 md:p-10">
+                            {/* mobile logo */}
+                            <motion.div variants={fadeUp} custom={0} className="lg:hidden flex items-center gap-2 mb-6">
+                                <div className="h-9 w-9 bg-indigo-500/20 border border-indigo-500/20 rounded-xl flex items-center justify-center">
+                                    <Users className="h-4 w-4 text-indigo-400" />
+                                </div>
+                                <span className="text-lg font-bold text-white">Collab<span className="text-indigo-400">Tool</span></span>
+                            </motion.div>
+
+                            <motion.div variants={fadeUp} custom={1}>
+                                {invitation ? (
+                                    <>
+                                        <h2 className="text-2xl font-bold text-white mb-1">Join Your Team</h2>
+                                        <p className="text-white/50 text-sm mb-6">
+                                            Invited to <span className="font-medium text-indigo-400">{invitation.workspace?.name}</span>. Registering as <span className="font-medium text-indigo-400">Freelancer</span>.
+                                        </p>
+                                    </>
+                                ) : step === 1 ? (
+                                    <>
+                                        <h2 className="text-2xl font-bold text-white mb-1">How will you use CollabTool?</h2>
+                                        <p className="text-white/50 text-sm mb-6">Choose your role to get started</p>
+                                    </>
+                                ) : (
+                                    <>
+                                        <h2 className="text-2xl font-bold text-white mb-1">Create Your Account</h2>
+                                        <p className="text-white/50 text-sm mb-6">
+                                            Signing up as <span className="font-medium text-indigo-400 capitalize">{data.usage_type?.replace('_', ' ')}</span>
+                                            <button onClick={() => setStep(1)} className="ml-2 text-xs text-white/30 hover:text-indigo-400 underline transition-colors">Change</button>
+                                        </p>
+                                    </>
+                                )}
+                            </motion.div>
+
+                            {/* step indicators */}
+                            {!invitation && (
+                                <motion.div variants={fadeUp} custom={2} className="flex items-center gap-2 mb-6">
+                                    <div className={`h-1.5 w-10 rounded-full transition-all ${step >= 1 ? 'bg-indigo-500' : 'bg-white/10'}`} />
+                                    <div className={`h-1.5 w-10 rounded-full transition-all ${step >= 2 ? 'bg-indigo-500' : 'bg-white/10'}`} />
+                                </motion.div>
+                            )}
+
+                            {/* alerts */}
+                            {flash?.info && (
+                                <div className="mb-5 p-3.5 bg-indigo-500/10 border border-indigo-500/20 rounded-xl">
+                                    <p className="text-indigo-400 text-sm">{flash.info}</p>
+                                </div>
+                            )}
+                            {errors.usage_type && (
+                                <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-xl">
+                                    <p className="text-red-400 text-sm">{errors.usage_type}</p>
+                                </div>
+                            )}
+
+                            {/* ── Step 1: Choose role ── */}
+                            {!invitation && step === 1 && (
+                                <motion.div initial="hidden" animate="visible" variants={{ visible: { transition: { staggerChildren: 0.08 } } }} className="space-y-4">
+                                    {usageTypes.map((type) => {
+                                        const Icon = type.icon;
+                                        const isSelected = data.usage_type === type.value;
+                                        const isIndigo = type.accent === 'indigo';
+                                        return (
+                                            <motion.button
+                                                key={type.value}
+                                                variants={fadeUp}
+                                                type="button"
+                                                onClick={() => { setData('usage_type', type.value); setStep(2); }}
+                                                className={`w-full p-5 rounded-xl border-2 text-left transition-all duration-300 group ${isSelected
+                                                    ? `border-${isIndigo ? 'indigo' : 'emerald'}-500/40 bg-${isIndigo ? 'indigo' : 'emerald'}-500/10`
+                                                    : 'border-white/10 bg-white/[0.03] hover:border-white/20 hover:bg-white/[0.05]'
+                                                    }`}
+                                            >
+                                                <div className="flex items-center gap-4">
+                                                    <div className={`h-12 w-12 rounded-xl flex items-center justify-center ${isIndigo ? 'bg-indigo-500/20 border border-indigo-500/20' : 'bg-emerald-500/20 border border-emerald-500/20'}`}>
+                                                        <Icon className={`h-6 w-6 ${isIndigo ? 'text-indigo-400' : 'text-emerald-400'}`} />
+                                                    </div>
+                                                    <div className="flex-1">
+                                                        <h3 className="font-semibold text-white text-lg">{type.label}</h3>
+                                                        <p className="text-sm text-white/40 mt-0.5">{type.description}</p>
+                                                    </div>
+                                                    <div className={`h-5 w-5 rounded-full border-2 flex items-center justify-center ${isSelected ? `border-${isIndigo ? 'indigo' : 'emerald'}-500` : 'border-white/20'}`}>
+                                                        {isSelected && <div className={`h-2.5 w-2.5 rounded-full ${isIndigo ? 'bg-indigo-500' : 'bg-emerald-500'}`} />}
+                                                    </div>
+                                                </div>
+                                            </motion.button>
+                                        );
+                                    })}
+
+                                    <div className="mt-6 text-center">
+                                        <p className="text-sm text-white/40">
+                                            Already have an account?{' '}
+                                            <Link href={route('login')} className="text-indigo-400 hover:text-indigo-300 font-medium transition-colors">Sign in here</Link>
+                                        </p>
+                                    </div>
+                                </motion.div>
+                            )}
+
+                            {/* ── Step 2: Registration form ── */}
+                            {(step === 2 || invitation) && (
+                                <motion.div initial="hidden" animate="visible" variants={{ visible: { transition: { staggerChildren: 0.06 } } }}>
+                                    <motion.form variants={fadeUp} onSubmit={submit} className="space-y-4">
+                                        <div className="grid grid-cols-2 gap-3">
+                                            <div className="space-y-1.5">
+                                                <Label htmlFor="first_name" className="text-sm font-medium text-white/70">First Name</Label>
+                                                <div className="relative">
+                                                    <User className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-white/30" />
+                                                    <Input id="first_name" type="text" value={data.first_name}
+                                                        onChange={(e) => setData('first_name', e.target.value)} placeholder="John"
+                                                        className="pl-10 h-11 bg-white/5 border-white/10 text-white rounded-xl placeholder-white/30 focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 transition-all" />
+                                                </div>
+                                                {errors.first_name && <p className="text-red-400 text-xs">{errors.first_name}</p>}
+                                            </div>
+                                            <div className="space-y-1.5">
+                                                <Label htmlFor="last_name" className="text-sm font-medium text-white/70">Last Name</Label>
+                                                <div className="relative">
+                                                    <User className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-white/30" />
+                                                    <Input id="last_name" type="text" value={data.last_name}
+                                                        onChange={(e) => setData('last_name', e.target.value)} placeholder="Doe"
+                                                        className="pl-10 h-11 bg-white/5 border-white/10 text-white rounded-xl placeholder-white/30 focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 transition-all" />
+                                                </div>
+                                                {errors.last_name && <p className="text-red-400 text-xs">{errors.last_name}</p>}
+                                            </div>
+                                        </div>
+
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="email" className="text-sm font-medium text-white/70">Email</Label>
+                                            <div className="relative">
+                                                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-white/30" />
+                                                <Input id="email" type="email" value={data.email}
+                                                    onChange={(e) => setData('email', e.target.value)} placeholder="john@company.com"
+                                                    disabled={!!invitation}
+                                                    className="pl-10 h-11 bg-white/5 border-white/10 text-white rounded-xl placeholder-white/30 focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 disabled:bg-white/[0.02] disabled:text-white/30 transition-all" />
+                                            </div>
+                                            {errors.email && <p className="text-red-400 text-xs">{errors.email}</p>}
+                                        </div>
+
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="password" className="text-sm font-medium text-white/70">Password</Label>
+                                            <div className="relative">
+                                                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-white/30" />
+                                                <Input id="password" type={showPassword ? 'text' : 'password'} value={data.password}
+                                                    onChange={(e) => setData('password', e.target.value)} placeholder="••••••••"
+                                                    className="pl-10 pr-10 h-11 bg-white/5 border-white/10 text-white rounded-xl placeholder-white/30 focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 transition-all" />
+                                                <button type="button" onClick={() => setShowPassword(!showPassword)}
+                                                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60 transition-colors">
+                                                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                                </button>
+                                            </div>
+
+                                            {/* Password Strength */}
+                                            {data.password && (
+                                                <div className="mt-2">
+                                                    <div className="flex items-center justify-between mb-1">
+                                                        <span className="text-xs text-white/30">Password Strength</span>
+                                                        <span className={`text-xs font-medium ${strengthColor === 'red' ? 'text-red-400' :
+                                                                strengthColor === 'amber' ? 'text-amber-400' :
+                                                                    strengthColor === 'indigo' ? 'text-indigo-400' : 'text-emerald-400'
+                                                            }`}>{strengthLabel}</span>
+                                                    </div>
+                                                    <div className="w-full bg-white/10 rounded-full h-1.5">
+                                                        <div className={`h-1.5 rounded-full transition-all duration-300 ${strengthColor === 'red' ? 'bg-red-500' :
+                                                                strengthColor === 'amber' ? 'bg-amber-500' :
+                                                                    strengthColor === 'indigo' ? 'bg-indigo-500' : 'bg-emerald-500'
+                                                            }`} style={{ width: `${passwordStrength}%` }} />
+                                                    </div>
+                                                    {passwordFeedback.length > 0 && (
+                                                        <div className="mt-2 text-xs text-white/30">
+                                                            <p className="font-medium mb-1 text-white/40">Password must contain:</p>
+                                                            <ul className="space-y-0.5">
+                                                                {passwordFeedback.map((item, index) => (
+                                                                    <li key={index} className="flex items-center gap-1.5">
+                                                                        <div className="w-1 h-1 bg-white/30 rounded-full" />{item}
+                                                                    </li>
+                                                                ))}
+                                                            </ul>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            )}
+                                            {errors.password && <p className="text-red-400 text-xs mt-1">{errors.password}</p>}
+                                        </div>
+
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="password_confirmation" className="text-sm font-medium text-white/70">Confirm Password</Label>
+                                            <div className="relative">
+                                                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-white/30" />
+                                                <Input id="password_confirmation" type={showConfirmPassword ? 'text' : 'password'}
+                                                    value={data.password_confirmation}
+                                                    onChange={(e) => setData('password_confirmation', e.target.value)} placeholder="••••••••"
+                                                    className="pl-10 pr-10 h-11 bg-white/5 border-white/10 text-white rounded-xl placeholder-white/30 focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 transition-all" />
+                                                <button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                                                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60 transition-colors">
+                                                    {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                                </button>
+                                            </div>
+                                            {errors.password_confirmation && <p className="text-red-400 text-xs">{errors.password_confirmation}</p>}
+                                        </div>
+
+                                        <div className="flex items-center gap-3 pt-1">
+                                            {!invitation && (
+                                                <Button type="button" variant="ghost" onClick={() => setStep(1)}
+                                                    className="text-white/40 hover:text-white hover:bg-white/5 rounded-xl h-11 px-4">
+                                                    <ArrowLeft className="h-4 w-4 mr-1" /> Back
+                                                </Button>
+                                            )}
+                                            <Button type="submit" disabled={processing}
+                                                className="flex-1 h-11 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-500 text-white font-semibold hover:shadow-[0_0_25px_rgba(99,102,241,0.4)] hover:scale-[1.02] transition-all duration-300 border-0">
+                                                {processing ? 'Creating account...' : 'Create Free Account'}
+                                                {!processing && <ArrowRight className="ml-2 h-4 w-4" />}
+                                            </Button>
+                                        </div>
+                                    </motion.form>
+
+                                    <motion.div variants={fadeUp} className="mt-5 text-center">
+                                        <p className="text-sm text-white/40">
+                                            Already have an account?{' '}
+                                            <Link href={route('login')} className="text-indigo-400 hover:text-indigo-300 font-medium transition-colors">Sign in here</Link>
+                                        </p>
+                                    </motion.div>
+                                </motion.div>
+                            )}
+
+                            {/* trust badges */}
+                            <motion.div variants={fadeUp} custom={5} className="mt-6 flex items-center justify-center gap-3 flex-wrap">
+                                <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/20 text-[10px]">
+                                    <Shield className="h-3 w-3 mr-1" /> SSL Secured
+                                </Badge>
+                                <Badge className="bg-blue-500/10 text-blue-400 border-blue-500/20 text-[10px]">
+                                    <CheckCircle className="h-3 w-3 mr-1" /> GDPR Compliant
+                                </Badge>
+                                <Badge className="bg-indigo-500/10 text-indigo-400 border-indigo-500/20 text-[10px]">
+                                    <Zap className="h-3 w-3 mr-1" /> Free to Start
+                                </Badge>
+                            </motion.div>
+                        </div>
                     </div>
-                </div>
+                </motion.div>
             </div>
         </>
     );

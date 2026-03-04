@@ -5,8 +5,8 @@ import './utils/react-fix';
 import { createRoot } from 'react-dom/client';
 import { createInertiaApp } from '@inertiajs/react';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
-import { WorkspaceProvider } from '@/Context/WorkspaceContext';
-import { ProfileProvider } from '@/Context/ProfileContext';
+import { WorkspaceProvider } from '@/context/WorkspaceContext';
+import { ProfileProvider } from '@/context/ProfileContext';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
@@ -28,6 +28,6 @@ createInertiaApp({
         );
     },
     progress: {
-        color: '#4B5563',
+        color: '#6366F1',
     },
 });

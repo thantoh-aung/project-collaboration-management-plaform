@@ -1,5 +1,5 @@
 import { X, User, Calendar, Tag, Paperclip, MessageSquare, Trash2 } from 'lucide-react';
-import { useWorkspace } from '@/Context/WorkspaceContext';
+import { useWorkspace } from '@/context/WorkspaceContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';

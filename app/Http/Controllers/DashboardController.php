@@ -19,6 +19,10 @@ class DashboardController extends Controller
         $workspace = $request->attributes->get('currentWorkspace');
         $userRole = $request->attributes->get('userRole');
 
+        if (!$workspace) {
+            return redirect()->route('workspaces.select');
+        }
+
         \Log::info('Dashboard Data', [
             'user_id' => $user->id,
             'user_email' => $user->email,
@@ -27,10 +31,6 @@ class DashboardController extends Controller
             'user_role' => $userRole,
             'user_usage_type' => $user->usage_type
         ]);
-
-        if (!$workspace) {
-            return redirect()->route('workspaces.select');
-        }
 
         $projectsQuery = Project::query()
             ->where('workspace_id', $workspace->id)

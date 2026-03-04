@@ -54,36 +54,80 @@ class OnboardingController extends Controller
     public function saveProfile(Request $request)
     {
         \Log::info('Onboarding saveProfile attempt', [
-            'session_id' => $request->session()->getId(),
-            'session_token' => $request->session()->token(),
-            'request_token' => $request->input('_token'),
-            'header_token' => $request->header('X-CSRF-TOKEN'),
-            'has_xsrf_cookie' => $request->hasCookie('XSRF-TOKEN'),
+            'method' => $request->method(),
+            'url' => $request->url(),
+            'files' => array_keys($request->allFiles()),
+            'payload' => $request->except(['cv', 'avatar']),
         ]);
 
         $user = Auth::user();
 
         if ($user->usage_type === 'freelancer') {
-            $data = $request->validate([
-                'title' => 'required|string|max:255',
-                'bio' => 'nullable|string|max:2000',
-                'skills' => 'nullable|array',
-                'skills.*' => 'string|max:50',
-                'portfolio_links' => 'nullable|array',
-                'portfolio_links.*.title' => 'required_with:portfolio_links|string|max:255',
-                'portfolio_links.*.url' => 'required_with:portfolio_links|url|max:500',
-                'github_link' => 'nullable|url|max:500',
-                'linkedin_link' => 'nullable|url|max:500',
-                'website_link' => 'nullable|url|max:500',
-                'rate_min' => 'nullable|numeric|min:0',
-                'rate_max' => 'nullable|numeric|min:0',
-                'rate_currency' => 'nullable|string|max:3',
-                'availability' => 'nullable|in:available,limited,unavailable',
-                'country' => 'nullable|string|max:100',
-                'timezone' => 'nullable|string|max:100',
-                'avatar' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
-                'cv' => 'required|file|mimes:pdf,png,jpg,jpeg|max:5120',
+            // Processing skills - can be JSON string or array
+            $skillsInput = $request->skills;
+            if (is_string($skillsInput)) {
+                $decoded = json_decode($skillsInput, true);
+                if (json_last_error() === JSON_ERROR_NONE) {
+                    $skillsInput = $decoded;
+                }
+            }
+            
+            if (is_array($skillsInput)) {
+                // Robustly extract IDs if it's an array of objects/associative arrays
+                $skillsInput = array_map(function($item) {
+                    if (is_array($item)) return $item['id'] ?? null;
+                    if (is_object($item)) return $item->id ?? null;
+                    return $item;
+                }, $skillsInput);
+                
+                // Filter out nulls
+                $skillsInput = array_filter($skillsInput);
+                $request->merge(['skills' => array_values($skillsInput)]);
+            }
+
+            // Processing portfolio_links - can be JSON string or array
+            $portfolioInput = $request->portfolio_links;
+            if (is_string($portfolioInput)) {
+                $decoded = json_decode($portfolioInput, true);
+                if (json_last_error() === JSON_ERROR_NONE) {
+                    $portfolioInput = $decoded;
+                }
+            }
+            if (is_array($portfolioInput)) {
+                $request->merge(['portfolio_links' => $portfolioInput]);
+            }
+
+            \Log::info('Onboarding saveProfile processed data', [
+                'skills' => $request->skills,
+                'portfolio_links' => $request->portfolio_links,
+                'role_id' => $request->professional_role_id,
             ]);
+
+            try {
+                $data = $request->validate([
+                    'professional_role_id' => 'required|exists:professional_roles,id',
+                    'bio' => 'nullable|string|max:2000',
+                    'skills' => 'nullable|array',
+                    'skills.*' => 'exists:skills,id',
+                    'portfolio_links' => 'nullable|array',
+                    'portfolio_links.*.title' => 'required_with:portfolio_links|string|max:255',
+                    'portfolio_links.*.url' => 'required_with:portfolio_links|url|max:500',
+                    'github_link' => 'nullable|url|max:500',
+                    'linkedin_link' => 'nullable|url|max:500',
+                    'website_link' => 'nullable|url|max:500',
+                    'rate_min' => 'nullable|numeric|min:0|max:999999',
+                    'rate_max' => 'nullable|numeric|min:0|max:999999',
+                    'rate_currency' => 'nullable|string|max:3',
+                    'availability' => 'nullable|in:available,limited,unavailable',
+                    'country' => 'nullable|string|max:100',
+                    'timezone' => 'nullable|string|max:100',
+                    'avatar' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
+                    'cv' => 'required|file|mimes:pdf,png,jpg,jpeg|max:5120',
+                ]);
+            } catch (\Illuminate\Validation\ValidationException $e) {
+                \Log::error('Validation failed in saveProfile', ['errors' => $e->errors()]);
+                throw $e;
+            }
             
             // Handle CV upload
             if ($request->hasFile('cv')) {
@@ -107,19 +151,28 @@ class OnboardingController extends Controller
                 ]);
             }
 
+            // Extract skills to sync later
+            $skills = $data['skills'] ?? [];
+            unset($data['skills']);
+
             $profile = FreelancerProfile::updateOrCreate(
                 ['user_id' => $user->id],
                 array_merge($data, [
                     'slug' => FreelancerProfile::generateSlug($user->name),
-                    'status' => 'draft',
+                    'status' => 'published',
                 ])
             );
+
+            // Sync skills to pivot table
+            if (!empty($skills)) {
+                $profile->skills()->sync($skills);
+            }
         }
 
         if ($user->usage_type === 'client') {
             $data = $request->validate([
                 'company_name' => 'nullable|string|max:255',
-                'industry' => 'nullable|string|max:255',
+                'industry_id' => 'nullable|exists:industries,id',
                 'country' => 'nullable|string|max:100',
                 'timezone' => 'nullable|string|max:100',
                 'website' => 'nullable|url|max:500',
@@ -159,7 +212,17 @@ class OnboardingController extends Controller
         // Clear any cached user data in session
         session()->forget(['auth.user', 'user']);
 
-        return $this->redirectAfterOnboarding($user);
+        if ($user->usage_type === 'freelancer') {
+            return Inertia::location(route('home'));
+        }
+
+        $workspaceId = session('current_workspace_id') ?? $user->workspaces()->first()?->id;
+        if ($workspaceId) {
+            session(['current_workspace_id' => $workspaceId]);
+            return Inertia::location(route('dashboard'));
+        }
+
+        return Inertia::location(route('dashboard'));
     }
 
     public function skip()
@@ -167,7 +230,13 @@ class OnboardingController extends Controller
         $user = Auth::user();
         $user->update(['onboarding_completed' => true]);
 
-        return $this->redirectAfterOnboarding($user);
+        $workspaceId = session('current_workspace_id') ?? $user->workspaces()->first()?->id;
+        if ($workspaceId) {
+            session(['current_workspace_id' => $workspaceId]);
+            return Inertia::location(route('dashboard'));
+        }
+
+        return Inertia::location(route('dashboard'));
     }
 
     private function redirectAfterOnboarding($user)
@@ -177,12 +246,12 @@ class OnboardingController extends Controller
         
         if ($workspaceId) {
             session(['current_workspace_id' => $workspaceId]);
-            return redirect()->route('dashboard')
-                ->with('success', 'Profile setup complete! Welcome to your workspace.');
+            session()->flash('success', 'Profile setup complete! Welcome to your workspace.');
+            return Inertia::location(route('dashboard'));
         }
 
         // Default to marketplace
-        return redirect()->route('marketplace.home')
-            ->with('success', 'Profile setup complete! Welcome to the marketplace.');
+        session()->flash('success', 'Profile setup complete! Welcome to the marketplace.');
+        return Inertia::location(route('home'));
     }
 }

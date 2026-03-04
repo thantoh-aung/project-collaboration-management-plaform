@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Head, usePage, router } from '@inertiajs/react';
-import MainLayout from '@/Layouts/MainLayout';
+import MainLayout from '@/layouts/MainLayout';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Bell, CheckCircle, MessageSquare, Paperclip, ArrowRightLeft } from 'lucide-react';

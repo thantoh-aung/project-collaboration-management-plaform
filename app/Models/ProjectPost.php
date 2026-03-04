@@ -40,6 +40,16 @@ class ProjectPost extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function workspace()
+    {
+        return $this->hasOne(Workspace::class, 'project_id');
+    }
+
+    public function proposals()
+    {
+        return $this->hasMany(Proposal::class);
+    }
+
     public function scopeOpen($query)
     {
         return $query->where('status', 'open');
@@ -48,5 +58,10 @@ class ProjectPost extends Model
     public function scopeActive($query)
     {
         return $query->whereIn('status', ['open', 'in_progress']);
+    }
+
+    public function skills(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(Skill::class, 'project_post_skills', 'project_post_id', 'skill_id')->withTimestamps();
     }
 }

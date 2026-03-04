@@ -15,16 +15,16 @@ import {
   ChevronRight,
   Crown
 } from 'lucide-react';
-import { useWorkspace } from '@/Context/WorkspaceContext';
-import { getMenuItemsByPermissions } from '@/Config/RoleMenus';
+import { useWorkspace } from '@/context/WorkspaceContext';
+import { getMenuItemsByPermissions } from '@/config/RoleMenus';
 
 const NavBarNested = () => {
   const { url } = usePage();
   const [expandedItems, setExpandedItems] = useState(['projects', 'my-work', 'team', 'settings']);
-  
+
   // Get current workspace and user role from context
   const { currentWorkspace, userRole, hasPermission } = useWorkspace();
-  
+
   // Get menu items based on permissions
   const menuItems = getMenuItemsByPermissions(hasPermission);
 
@@ -57,25 +57,25 @@ const NavBarNested = () => {
 
   if (!currentWorkspace) {
     return (
-      <div className="flex flex-col w-64 bg-white border-r border-gray-200">
+      <div className="flex flex-col w-64 bg-white/5 backdrop-blur-md border-r border-white/10">
         <div className="p-4">
-          <div className="text-sm text-gray-500">No workspace selected</div>
+          <div className="text-sm text-white/50">No workspace selected</div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col w-64 bg-white border-r border-gray-200">
+    <div className="flex flex-col w-64 bg-white/5 backdrop-blur-md border-r border-white/10">
       {/* Workspace Header */}
-      <div className="p-4 border-b border-gray-200">
+      <div className="p-4 border-b border-white/10">
         <div className="flex items-center gap-2 mb-2">
-          <div className="h-8 w-8 bg-blue-100 rounded-lg flex items-center justify-center">
-            <Crown className="h-4 w-4 text-blue-600" />
+          <div className="h-8 w-8 bg-indigo-500/15 rounded-lg flex items-center justify-center">
+            <Crown className="h-4 w-4 text-indigo-400" />
           </div>
           <div>
-            <h3 className="font-semibold text-sm">{currentWorkspace.name}</h3>
-            <p className="text-xs text-gray-500 capitalize">Role: {userRole || 'null'}</p>
+            <h3 className="font-semibold text-sm text-white">{currentWorkspace.name}</h3>
+            <p className="text-xs text-white/50 capitalize">Role: {userRole || 'null'}</p>
           </div>
         </div>
       </div>
@@ -94,10 +94,10 @@ const NavBarNested = () => {
                 <Link
                   href={item.href.replace('/workspaces/current', `/workspaces/${currentWorkspace.id}`)}
                   className={cn(
-                    'flex items-center gap-3 px-3 py-2 text-sm rounded-lg transition-colors',
+                    'flex items-center gap-3 px-3 py-2 text-sm rounded-lg transition-all duration-200',
                     active
-                      ? 'bg-blue-50 text-blue-700 font-medium'
-                      : 'text-gray-700 hover:bg-gray-100'
+                      ? 'bg-indigo-500/15 text-indigo-400 font-medium'
+                      : 'text-white/60 hover:bg-white/5 hover:text-white'
                   )}
                   onClick={() => hasSubItems && toggleExpanded(item.id)}
                 >
@@ -124,13 +124,16 @@ const NavBarNested = () => {
                         key={subItem.href}
                         href={subItem.href}
                         className={cn(
-                          'flex items-center gap-3 px-3 py-2 text-sm rounded-lg transition-colors',
+                          'flex items-center gap-3 px-3 py-2 text-sm rounded-lg transition-all duration-200',
                           subActive
-                            ? 'bg-blue-50 text-blue-700 font-medium'
-                            : 'text-gray-600 hover:bg-gray-100'
+                            ? 'bg-indigo-500/15 text-indigo-400 font-medium'
+                            : 'text-white/50 hover:bg-white/5 hover:text-white'
                         )}
                       >
-                        <div className="h-1.5 w-1.5 bg-gray-400 rounded-full" />
+                        <div className={cn(
+                          "h-1.5 w-1.5 rounded-full",
+                          subActive ? "bg-indigo-400 shadow-[0_0_4px_rgba(99,102,241,0.6)]" : "bg-white/30"
+                        )} />
                         <span>{subItem.label}</span>
                       </Link>
                     );

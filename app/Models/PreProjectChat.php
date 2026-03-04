@@ -41,6 +41,8 @@ class PreProjectChat extends Model
         return $this->belongsTo(Workspace::class);
     }
 
+
+
     public function messages(): HasMany
     {
         return $this->hasMany(PreProjectMessage::class, 'chat_id');

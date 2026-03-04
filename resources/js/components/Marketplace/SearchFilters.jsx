@@ -38,7 +38,7 @@ export default function SearchFilters(props) {
         if (minRating) params.min_rating = minRating;
         if (sortBy && sortBy !== 'relevance') params.sort = sortBy;
 
-        router.get(route('marketplace.home'), params, { preserveState: true, preserveScroll: true });
+        router.get(route('home'), params, { preserveState: true, preserveScroll: true });
     };
 
     const clearFilters = () => {
@@ -47,8 +47,8 @@ export default function SearchFilters(props) {
         setMinRate('');
         setMaxRate('');
         setMinRating('');
-        setSort('relevance');
-        router.get(route('marketplace.home'), {}, { preserveState: true });
+        setSortBy('relevance');
+        router.get(route('home'), {}, { preserveState: true });
     };
 
     const hasActiveFilters = availability || minRate || maxRate || minRating || (sortBy && sortBy !== 'relevance');

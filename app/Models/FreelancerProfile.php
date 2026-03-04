@@ -16,9 +16,8 @@ class FreelancerProfile extends Model
         'user_id',
         'slug',
         'avatar',
-        'title',
+        'professional_role_id',
         'bio',
-        'skills',
         'portfolio_links',
         'github_link',
         'linkedin_link',
@@ -41,7 +40,6 @@ class FreelancerProfile extends Model
     protected function casts(): array
     {
         return [
-            'skills' => 'array',
             'portfolio_links' => 'array',
             'rate_min' => 'decimal:2',
             'rate_max' => 'decimal:2',
@@ -79,6 +77,16 @@ class FreelancerProfile extends Model
         return $this->belongsToMany(Workspace::class, 'workspace_users', 'user_id', 'workspace_id', 'user_id', 'id');
     }
 
+    public function professionalRole(): BelongsTo
+    {
+        return $this->belongsTo(ProfessionalRole::class);
+    }
+
+    public function skills(): BelongsToMany
+    {
+        return $this->belongsToMany(Skill::class, 'freelancer_skills', 'freelancer_profile_id', 'skill_id')->withTimestamps();
+    }
+
     public function scopePublished($query)
     {
         return $query->where('status', 'published');
@@ -111,25 +119,22 @@ class FreelancerProfile extends Model
 
     public function recalculateProjectsCount(): void
     {
-        // Total Projects = Workspaces associated with an approved PreProjectChat where freelancer is the freelancer
-        $count = \App\Models\PreProjectChat::where('freelancer_id', $this->user_id)
-            ->where('status', 'converted_to_workspace')
-            ->whereNotNull('workspace_id')
-            ->count();
+        // Total Projects = Count of workspaces where this freelancer is the OWNER
+        $count = \App\Models\Workspace::where('owner_id', $this->user_id)->count();
             
         $this->update(['total_projects' => $count]);
     }
 
     public function recalculateCollaborationsCount(): void
     {
-        // Collaboration count = All workspaces the freelancer participated in (as admin or member)
+        // Collaboration Count = Count of all workspaces where freelancer is a member OR owner
         $count = \App\Models\Workspace::whereHas('users', function($q) {
             $q->where('users.id', $this->user_id);
         })->count();
         
-        // We will store this in a temporary property or meta if we don't want to add a DB column,
-        // but for now let's just make it available for the controller.
         $this->workspaces_count = $count;
+        // Do not call save() here because workspaces_count is not a database column.
+        // It is dynamically calculated and appended when needed.
     }
 }
 

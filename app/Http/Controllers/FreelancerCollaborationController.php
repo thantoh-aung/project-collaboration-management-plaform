@@ -150,4 +150,92 @@ class FreelancerCollaborationController extends Controller
             'unread_count' => 0
         ]);
     }
+
+    public function uploadFile(Request $request, FreelancerCollaboration $collaboration)
+    {
+        $user = Auth::user();
+        if (!$collaboration->isParticipant($user)) {
+            abort(403);
+        }
+
+        $request->validate(['file' => 'required|file|max:10240']);
+        $file = $request->file('file');
+        
+        $type = str_starts_with($file->getMimeType(), 'image/') ? 'image' : 'file';
+        $path = $file->store('chat_attachments', 'public');
+
+        $message = CollaborationMessage::create([
+            'collaboration_id' => $collaboration->id,
+            'sender_id' => $user->id,
+            'body' => 'Sent an attachment',
+            'type' => $type,
+            'file_path' => $path,
+            'file_name' => $file->getClientOriginalName(),
+            'file_size' => $file->getSize(),
+        ]);
+
+        $collaboration->update(['last_message_at' => now()]);
+        $message->load('sender:id,name,avatar,usage_type');
+
+        return response()->json($message);
+    }
+
+    public function uploadMultipleFiles(Request $request, FreelancerCollaboration $collaboration)
+    {
+        $user = Auth::user();
+        if (!$collaboration->isParticipant($user)) {
+            abort(403);
+        }
+
+        $request->validate(['images' => 'required|array', 'images.*' => 'required|file|max:10240']);
+        
+        $messages = [];
+        foreach ($request->file('images') as $file) {
+            $type = str_starts_with($file->getMimeType(), 'image/') ? 'image' : 'file';
+            $path = $file->store('chat_attachments', 'public');
+
+            $message = CollaborationMessage::create([
+                'collaboration_id' => $collaboration->id,
+                'sender_id' => $user->id,
+                'body' => 'Sent an attachment',
+                'type' => $type,
+                'file_path' => $path,
+                'file_name' => $file->getClientOriginalName(),
+                'file_size' => $file->getSize(),
+            ]);
+            $message->load('sender:id,name,avatar,usage_type');
+            $messages[] = $message;
+        }
+
+        $collaboration->update(['last_message_at' => now()]);
+
+        return response()->json($messages);
+    }
+
+    public function uploadVoice(Request $request, FreelancerCollaboration $collaboration)
+    {
+        $user = Auth::user();
+        if (!$collaboration->isParticipant($user)) {
+            abort(403);
+        }
+
+        $request->validate(['voice' => 'required|file|max:10240']);
+        $file = $request->file('voice');
+        $path = $file->store('chat_voice', 'public');
+
+        $message = CollaborationMessage::create([
+            'collaboration_id' => $collaboration->id,
+            'sender_id' => $user->id,
+            'body' => 'Voice message',
+            'type' => 'voice',
+            'file_path' => $path,
+            'file_name' => 'Voice message',
+            'file_size' => $file->getSize(),
+        ]);
+
+        $collaboration->update(['last_message_at' => now()]);
+        $message->load('sender:id,name,avatar,usage_type');
+
+        return response()->json($message);
+    }
 }

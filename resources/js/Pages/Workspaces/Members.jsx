@@ -1,8 +1,8 @@
 import { Head, router } from '@inertiajs/react';
 import { useState, useEffect } from 'react';
 import { usePage } from '@inertiajs/react';
-import MainLayout from '@/Layouts/MainLayout';
-import { useWorkspace } from '@/Context/WorkspaceContext';
+import MainLayout from '@/layouts/MainLayout';
+import { useWorkspace } from '@/context/WorkspaceContext';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -60,8 +60,8 @@ import {
   X,
   Check
 } from 'lucide-react';
-import InviteMemberModal from '@/Components/InviteMemberModal';
-import UserProfileLink from '@/Components/UserProfileLink';
+import InviteMemberModal from '@/components/InviteMemberModal';
+import UserProfileLink from '@/components/UserProfileLink';
 
 export default function WorkspaceMembers() {
   return (

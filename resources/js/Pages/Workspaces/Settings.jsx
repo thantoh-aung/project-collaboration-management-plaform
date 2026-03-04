@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Head, router, usePage } from '@inertiajs/react';
-import MainLayout from '@/Layouts/MainLayout';
+import MainLayout from '@/layouts/MainLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -19,7 +19,7 @@ import {
   Shield,
   Eye
 } from 'lucide-react';
-import { useWorkspace } from '@/Context/WorkspaceContext';
+import { useWorkspace } from '@/context/WorkspaceContext';
 
 export default function WorkspaceSettings() {
   const { props } = usePage();
@@ -55,19 +55,19 @@ export default function WorkspaceSettings() {
 
   const getRoleIcon = (role) => {
     switch (role) {
-      case 'admin': return <Crown className="h-4 w-4 text-amber-600" />;
-      case 'member': return <Shield className="h-4 w-4 text-[#4F46E5]" />;
-      case 'client': return <Eye className="h-4 w-4 text-[#64748B]" />;
-      default: return <Users className="h-4 w-4 text-[#64748B]" />;
+      case 'admin': return <Crown className="h-4 w-4 text-amber-500" />;
+      case 'member': return <Shield className="h-4 w-4 text-indigo-400" />;
+      case 'client': return <Eye className="h-4 w-4 text-white/50" />;
+      default: return <Users className="h-4 w-4 text-white/50" />;
     }
   };
 
   const getRoleBadgeColor = (role) => {
     switch (role) {
-      case 'admin': return 'bg-amber-50 text-amber-700';
-      case 'member': return 'bg-[rgba(79,70,229,0.08)] text-[#4F46E5]';
-      case 'client': return 'bg-[#F1F5F9] text-[#64748B]';
-      default: return 'bg-[#F1F5F9] text-[#64748B]';
+      case 'admin': return 'bg-amber-500/15 text-amber-400 border border-amber-500/20';
+      case 'member': return 'bg-indigo-500/15 text-indigo-400 border border-indigo-500/20';
+      case 'client': return 'bg-white/[0.06] text-white/50 border border-white/10';
+      default: return 'bg-white/[0.06] text-white/50 border border-white/10';
     }
   };
 
@@ -79,43 +79,43 @@ export default function WorkspaceSettings() {
         <div className="max-w-4xl mx-auto space-y-6">
           {/* Header */}
           <div className="flex items-center gap-3">
-            <Building2 className="h-8 w-8 text-[#4F46E5]" />
+            <Building2 className="h-8 w-8 text-indigo-400" />
             <div>
-              <h1 className="text-2xl font-bold text-[#0F172A]">Workspace Settings</h1>
-              <p className="text-[#64748B]">Manage your workspace configuration</p>
+              <h1 className="text-2xl font-bold text-white">Workspace Settings</h1>
+              <p className="text-white/40">Manage your workspace configuration</p>
             </div>
           </div>
 
           {message && (
-            <Alert className={messageType === 'success' ? 'border-emerald-200 bg-emerald-50' : 'border-red-200 bg-red-50'}>
-              <AlertDescription className={messageType === 'success' ? 'text-emerald-700' : 'text-red-600'}>
+            <Alert className={messageType === 'success' ? 'border-emerald-500/20 bg-emerald-500/10' : 'border-red-500/20 bg-red-500/10'}>
+              <AlertDescription className={messageType === 'success' ? 'text-emerald-400 font-medium' : 'text-red-400 font-medium'}>
                 {message}
               </AlertDescription>
             </Alert>
           )}
 
           {/* Workspace Details */}
-          <Card className="bg-white border border-[#E2E8F0]">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-[#0F172A]">
-                <Settings className="h-5 w-5 text-[#4F46E5]" />
+          <Card className="bg-white/[0.03] backdrop-blur-xl border-white/[0.06] rounded-2xl">
+            <CardHeader className="border-b border-white/[0.06]">
+              <CardTitle className="flex items-center gap-2 text-white">
+                <Settings className="h-5 w-5 text-indigo-400" />
                 Workspace Details
               </CardTitle>
-              <CardDescription className="text-[#64748B]">
+              <CardDescription className="text-white/40">
                 Update your workspace information
               </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="pt-6">
               {!canManageSettings && (
-                <Alert className="mb-4 border-amber-200 bg-amber-50">
-                  <AlertDescription className="text-amber-700">
+                <Alert className="mb-4 border-amber-500/20 bg-amber-500/10">
+                  <AlertDescription className="text-amber-400 font-medium">
                     You don't have permission to update workspace settings.
                   </AlertDescription>
                 </Alert>
               )}
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                  <label htmlFor="name" className="block text-sm font-medium text-[#0F172A] mb-1">
+                  <label htmlFor="name" className="block text-sm font-bold text-white/70 mb-1">
                     Workspace Name
                   </label>
                   <Input
@@ -125,12 +125,12 @@ export default function WorkspaceSettings() {
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     disabled={!canManageSettings}
                     required
-                    className="bg-white border-[#E2E8F0] text-[#0F172A]"
+                    className="h-11 bg-white/5 border-white/10 text-white rounded-xl focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/20 transition-all"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="description" className="block text-sm font-medium text-[#0F172A] mb-1">
+                  <label htmlFor="description" className="block text-sm font-bold text-white/70 mb-1">
                     Description
                   </label>
                   <Textarea
@@ -140,11 +140,11 @@ export default function WorkspaceSettings() {
                     rows={3}
                     placeholder="Describe your workspace..."
                     disabled={!canManageSettings}
-                    className="bg-white border-[#E2E8F0] text-[#0F172A] placeholder-[#94A3B8]"
+                    className="bg-white/5 border-white/10 text-white placeholder-white/30 rounded-xl resize-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/20 transition-all font-medium"
                   />
                 </div>
 
-                <Button type="submit" disabled={loading || !canManageSettings} className="mt-4 bg-[#4F46E5] hover:bg-[#4338CA] text-white">
+                <Button type="submit" disabled={loading || !canManageSettings} className="mt-4 h-11 px-6 rounded-xl bg-indigo-600/80 hover:bg-indigo-500/80 text-white border border-indigo-500/30 font-bold shadow-[0_0_15px_rgba(99,102,241,0.2)] hover:shadow-[0_0_20px_rgba(99,102,241,0.3)] transition-all">
                   {loading ? 'Saving...' : (
                     <><Save className="h-4 w-4 mr-2" />Save Changes</>
                   )}
@@ -155,29 +155,29 @@ export default function WorkspaceSettings() {
 
 
           {/* Members */}
-          <Card className="bg-white border border-[#E2E8F0]">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-[#0F172A]">
-                <Users className="h-5 w-5 text-[#4F46E5]" />
+          <Card className="bg-white/[0.03] backdrop-blur-xl border-white/[0.06] rounded-2xl">
+            <CardHeader className="border-b border-white/[0.06]">
+              <CardTitle className="flex items-center gap-2 text-white">
+                <Users className="h-5 w-5 text-indigo-400" />
                 Team Members
               </CardTitle>
-              <CardDescription className="text-[#64748B]">
+              <CardDescription className="text-white/40">
                 Manage workspace members and their roles
               </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="pt-6">
               <div className="space-y-3">
                 {members.map((member) => (
-                  <div key={member.id} className="flex items-center justify-between p-3 bg-[#F8FAFC] rounded-lg border border-[#E2E8F0]">
+                  <div key={member.id} className="flex items-center justify-between p-3 bg-white/[0.02] rounded-xl border border-white/[0.04] hover:bg-white/[0.04] transition-colors">
                     <div className="flex items-center gap-3">
-                      <div className="h-10 w-10 bg-[rgba(79,70,229,0.08)] rounded-full flex items-center justify-center">
-                        <span className="text-sm font-medium text-[#4F46E5]">
+                      <div className="h-10 w-10 bg-indigo-500/15 border border-indigo-500/20 rounded-full flex items-center justify-center">
+                        <span className="text-sm font-bold text-indigo-400">
                           {member.name.charAt(0).toUpperCase()}
                         </span>
                       </div>
                       <div>
-                        <p className="font-medium text-[#0F172A]">{member.name}</p>
-                        <p className="text-sm text-[#64748B]">{member.email}</p>
+                        <p className="font-bold text-white text-sm">{member.name}</p>
+                        <p className="text-xs text-white/40">{member.email}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -194,25 +194,25 @@ export default function WorkspaceSettings() {
 
           {/* Pending Invitations */}
           {pendingInvitations && pendingInvitations.length > 0 && (
-            <Card className="bg-white border border-[#E2E8F0]">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-[#0F172A]">
+            <Card className="bg-white/[0.03] backdrop-blur-xl border-white/[0.06] rounded-2xl">
+              <CardHeader className="border-b border-white/[0.06]">
+                <CardTitle className="flex items-center gap-2 text-white">
                   <Mail className="h-5 w-5 text-amber-500" />
                   Pending Invitations
                 </CardTitle>
-                <CardDescription className="text-[#64748B]">
+                <CardDescription className="text-white/40">
                   Users who have been invited but haven't accepted yet
                 </CardDescription>
               </CardHeader>
-              <CardContent>
+              <CardContent className="pt-6">
                 <div className="space-y-3">
                   {pendingInvitations.map((invitation) => (
-                    <div key={invitation.id} className="flex items-center justify-between p-3 bg-amber-50 rounded-lg border border-amber-200">
+                    <div key={invitation.id} className="flex items-center justify-between p-3 bg-amber-500/10 rounded-xl border border-amber-500/20">
                       <div className="flex items-center gap-3">
                         <Mail className="h-5 w-5 text-amber-500" />
                         <div>
-                          <p className="font-medium text-[#0F172A]">{invitation.email}</p>
-                          <p className="text-sm text-[#64748B]">
+                          <p className="font-bold text-white text-sm">{invitation.email}</p>
+                          <p className="text-xs text-white/40">
                             Invited {new Date(invitation.created_at).toLocaleDateString()}
                           </p>
                         </div>

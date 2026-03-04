@@ -27,25 +27,25 @@ export default function RatingComponent({ freelancerId, existingRating, onRating
     };
 
     return (
-        <div className="bg-white rounded-xl border border-[#E2E8F0] p-4 shadow-sm">
-            <h4 className="font-semibold text-[#0F172A] mb-3">Rate this Freelancer</h4>
+        <div className="bg-white/[0.04] backdrop-blur-xl rounded-xl border border-white/[0.08] p-4">
+            <h4 className="font-bold text-white mb-3 text-sm">Rate this Freelancer</h4>
             <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                    <label className="block text-sm font-medium text-[#64748B] mb-2">Your Rating</label>
+                    <label className="block text-xs font-bold text-white/30 mb-2 uppercase tracking-wider">Your Rating</label>
                     <div className="flex items-center gap-1">
                         {[1, 2, 3, 4, 5].map((star) => (
-                            <button key={star} type="button" className="p-1 transition-colors hover:bg-[#F8FAFC] rounded" onClick={() => setRating(star)} onMouseEnter={() => setHoveredStar(star)} onMouseLeave={() => setHoveredStar(0)}>
-                                <Star className={`h-6 w-6 transition-colors ${star <= (hoveredStar || rating) ? 'text-amber-400 fill-amber-400' : 'text-[#E2E8F0]'}`} />
+                            <button key={star} type="button" className="p-1 transition-colors hover:bg-white/[0.06] rounded" onClick={() => setRating(star)} onMouseEnter={() => setHoveredStar(star)} onMouseLeave={() => setHoveredStar(0)}>
+                                <Star className={`h-6 w-6 transition-colors ${star <= (hoveredStar || rating) ? 'text-amber-400 fill-amber-400' : 'text-white/10'}`} />
                             </button>
                         ))}
-                        <span className="ml-2 text-sm text-[#94A3B8]">{rating > 0 ? `${rating}/5` : 'Select rating'}</span>
+                        <span className="ml-2 text-sm text-white/30">{rating > 0 ? `${rating}/5` : 'Select rating'}</span>
                     </div>
                 </div>
                 <div>
-                    <label className="block text-sm font-medium text-[#64748B] mb-2">Comment (optional)</label>
-                    <textarea value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Share your experience working with this freelancer..." className="w-full px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4F46E5] text-[#0F172A] placeholder-[#94A3B8]" rows="3" />
+                    <label className="block text-xs font-bold text-white/30 mb-2 uppercase tracking-wider">Comment (optional)</label>
+                    <textarea value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Share your experience working with this freelancer..." className="w-full px-3 py-2.5 bg-white/[0.04] border border-white/[0.08] rounded-xl text-white text-sm placeholder-white/20 focus:border-indigo-500/40 focus:ring-1 focus:ring-indigo-500/20 outline-none transition-all" rows="3" />
                 </div>
-                <Button type="submit" disabled={isSubmitting || rating === 0} className="w-full bg-[#4F46E5] hover:bg-[#4338CA] text-white">
+                <Button type="submit" disabled={isSubmitting || rating === 0} className="w-full bg-indigo-600/80 backdrop-blur-xl border border-indigo-500/30 hover:bg-indigo-500/80 text-white font-bold rounded-xl hover:shadow-[0_0_20px_rgba(99,102,241,0.3)] transition-all">
                     {isSubmitting ? 'Submitting...' : existingRating ? 'Update Rating' : 'Submit Rating'}
                 </Button>
             </form>

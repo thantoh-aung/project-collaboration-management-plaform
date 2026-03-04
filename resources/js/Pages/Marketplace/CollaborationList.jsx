@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import MarketplaceLayout from '@/Layouts/MarketplaceLayout';
+import MarketplaceLayout from '@/layouts/MarketplaceLayout';
 import { MessageSquare, Clock, ArrowRight, Search, Users, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -155,7 +155,7 @@ export default function CollaborationList({ collaborations }) {
                                 <p className="text-[#64748B] mb-8 max-w-md mx-auto">
                                     CollabTool is better with friends. Reach out to other freelancers to discuss project partnerships or just to say hi.
                                 </p>
-                                <Link href={route('marketplace.home')}>
+                                <Link href={route('home')}>
                                     <Button className="rounded-xl bg-[#14B8A6] hover:bg-[#0D9488] text-white">
                                         Browse Marketplace
                                     </Button>

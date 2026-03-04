@@ -21,7 +21,7 @@ import {
   Clock,
   TrendingUp
 } from 'lucide-react';
-import { useWorkspace } from '@/Context/WorkspaceContext';
+import { useWorkspace } from '@/context/WorkspaceContext';
 import { cn } from '@/lib/utils';
 
 export default function ProjectCard({ project }) {

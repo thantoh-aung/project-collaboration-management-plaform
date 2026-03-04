@@ -143,6 +143,14 @@ Route::middleware('auth')->group(function () {
     Route::post('/workspaces/switch/{workspace}', [WorkspaceController::class, 'switch'])->name('workspaces.switch');
     Route::post('/workspaces/accept/{token}', [WorkspaceController::class, 'acceptInvitation'])->name('workspaces.accept');
 
+    // Notification API routes (Global, not workspace scoped)
+    Route::prefix('/api')->group(function () {
+        Route::get('/notifications', [\App\Http\Controllers\NotificationController::class, 'index']);
+        Route::get('/notifications/unread-count', [\App\Http\Controllers\NotificationController::class, 'unreadCount']);
+        Route::post('/notifications/{notification}/read', [\App\Http\Controllers\NotificationController::class, 'markAsRead']);
+        Route::post('/notifications/mark-all-read', [\App\Http\Controllers\NotificationController::class, 'markAllAsRead']);
+    });
+
     // REST API for workspace invitations (admin only)
     Route::get('/api/workspaces/{workspace}/invitations', [WorkspaceController::class, 'invitationsIndex'])->name('api.workspaces.invitations.index');
     Route::post('/api/workspaces/{workspace}/invitations/{invitation}/resend', [WorkspaceController::class, 'resendInvitation'])->name('api.workspaces.invitations.resend');
@@ -216,14 +224,6 @@ Route::middleware('auth')->group(function () {
         
         // Notifications page (renders with real data from controller)
         Route::get('/notifications', [\App\Http\Controllers\NotificationController::class, 'page'])->name('notifications.index');
-        
-        // Notification API routes (workspace scoped)
-        Route::middleware(['workspace.auth'])->prefix('/api')->group(function () {
-            Route::get('/notifications', [\App\Http\Controllers\NotificationController::class, 'index']);
-            Route::get('/notifications/unread-count', [\App\Http\Controllers\NotificationController::class, 'unreadCount']);
-            Route::post('/notifications/{notification}/read', [\App\Http\Controllers\NotificationController::class, 'markAsRead']);
-            Route::post('/notifications/mark-all-read', [\App\Http\Controllers\NotificationController::class, 'markAllAsRead']);
-        });
         
                 
         Route::get('/projects/{project}/tasks', [TaskController::class, 'index'])->name('auth.workspaces.projects.tasks');

@@ -1,13 +1,13 @@
 import { Head } from '@inertiajs/react';
 import { useState } from 'react';
-import MainLayout from '@/Layouts/MainLayout';
+import MainLayout from '@/layouts/MainLayout';
 import { Link, router } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { useWorkspace } from '@/Context/WorkspaceContext';
+import { useWorkspace } from '@/context/WorkspaceContext';
 import { 
   ArrowLeft,
   Edit,

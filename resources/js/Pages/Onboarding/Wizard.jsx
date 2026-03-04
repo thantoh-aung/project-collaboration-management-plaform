@@ -11,7 +11,7 @@ import {
   Building2, FolderPlus, Users, ArrowRight, ArrowLeft,
   Check, Plus, X, Mail, UserPlus
 } from 'lucide-react';
-import { useWorkspace } from '@/Context/WorkspaceContext';
+import { useWorkspace } from '@/context/WorkspaceContext';
 
 function OnboardingWizardInner() {
   const { props } = usePage();

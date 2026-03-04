@@ -14,6 +14,11 @@ Route::get('/test', function () {
 Route::prefix('api')->middleware(['auth'])->group(function () {
     Route::get('/users/{user}/profile', [App\Http\Controllers\Api\UserProfileController::class, 'show']);
     
+    // Autocomplete Data
+    Route::get('/skills', [App\Http\Controllers\Api\SkillController::class, 'index']);
+    Route::get('/industries', [App\Http\Controllers\Api\IndustryController::class, 'index']);
+    Route::get('/professional-roles', [App\Http\Controllers\Api\ProfessionalRoleController::class, 'index']);
+    
     // Freelancer Reviews
     Route::post('/freelancer-reviews', [App\Http\Controllers\Api\FreelancerReviewController::class, 'store']);
     Route::get('/freelancer-reviews/{freelancerId}', [App\Http\Controllers\Api\FreelancerReviewController::class, 'index']);

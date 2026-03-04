@@ -13,7 +13,7 @@ class ClientProfile extends Model
     protected $fillable = [
         'user_id',
         'company_name',
-        'industry',
+        'industry_id',
         'country',
         'timezone',
         'website',
@@ -25,5 +25,10 @@ class ClientProfile extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function industry(): BelongsTo
+    {
+        return $this->belongsTo(Industry::class);
     }
 }

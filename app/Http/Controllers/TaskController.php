@@ -89,28 +89,7 @@ class TaskController extends Controller
             return response()->json(['error' => 'Clients cannot create tasks'], 403);
         }
 
-        // Map old frontend group IDs to new database IDs before validation
-        // Also handle direct database IDs (21, 22, 23)
-        $groupMapping = [
-            1 => 21, // To Do
-            2 => 22, // In Progress  
-            3 => 23, // Complete
-            21 => 21, // To Do (direct)
-            22 => 22, // In Progress (direct)
-            23 => 23, // Complete (direct)
-        ];
-        
         $requestData = $request->all();
-        if (isset($requestData['group_id']) && isset($groupMapping[$requestData['group_id']])) {
-            $originalGroupId = $requestData['group_id'];
-            $requestData['group_id'] = $groupMapping[$requestData['group_id']];
-            \Log::info('Processed group_id', [
-                'original_group_id' => $originalGroupId,
-                'final_group_id' => $requestData['group_id']
-            ]);
-            // Update the request with mapped data
-            $request->merge($requestData);
-        }
 
         try {
             $data = $request->validate([

@@ -12,7 +12,7 @@ export default function StartProjectModal({ chatId, clientName, onClose }) {
 
     const submit = (e) => {
         e.preventDefault();
-        post(route('marketplace.chats.convert', chatId), {
+        post(route('chats.convert', chatId), {
             onSuccess: () => onClose?.(),
         });
     };

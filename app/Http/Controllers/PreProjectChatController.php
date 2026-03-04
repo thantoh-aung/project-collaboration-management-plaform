@@ -39,7 +39,8 @@ class PreProjectChatController extends Controller
             ->with([
                 'client:id,name,avatar,email,job_title,usage_type',
                 'freelancer:id,name,avatar,email,job_title,usage_type',
-                'freelancer.freelancerProfile:id,user_id,title,slug,avatar',
+                'freelancer.freelancerProfile:id,user_id,professional_role_id,slug,avatar',
+                'freelancer.freelancerProfile.professionalRole',
                 'messages' => fn($q) => $q->latest()->limit(1),
             ])
             ->get()
@@ -176,7 +177,7 @@ class PreProjectChatController extends Controller
             $freelancerId = $user->id;
         }
 
-        // Find or create chat
+        // Find or create chat (general communication layer - no project coupling)
         $chat = PreProjectChat::firstOrCreate(
             [
                 'client_id' => $clientId,
@@ -216,9 +217,9 @@ class PreProjectChatController extends Controller
             'client:id,name,avatar,email,job_title,usage_type',
             'client.clientProfile:id,user_id,company_name',
             'freelancer:id,name,avatar,email,job_title,usage_type',
-            'freelancer.freelancerProfile:id,user_id,title,slug,avatar',
+            'freelancer.freelancerProfile:id,user_id,professional_role_id,slug,avatar',
+            'freelancer.freelancerProfile.professionalRole',
             'workspace:id,name,slug,owner_id',
-            'projectRequests' => fn($q) => $q->latest(),
         ]);
         
         // Create proper array structures for chat participants with avatar_url
@@ -412,7 +413,6 @@ class PreProjectChatController extends Controller
             'client' => $chat->client,
             'freelancer' => $chat->freelancer,
             'workspace' => $chat->workspace,
-            'project_request' => $chat->projectRequests->first(),
         ];
 
         return Inertia::render('Marketplace/Chat', [
@@ -672,163 +672,6 @@ class PreProjectChatController extends Controller
         return response()->json($message);
     }
 
-    public function requestProject(Request $request, PreProjectChat $chat)
-    {
-        $user = Auth::user();
-
-        if ($chat->freelancer_id !== $user->id) {
-            abort(403, 'Only the freelancer can request to start a project.');
-        }
-
-        // Check if there's already a pending request
-        $existingPending = $chat->projectRequests()->where('status', 'pending')->exists();
-        if ($existingPending) {
-            return back()->with('error', 'A project request is already pending.');
-        }
-
-        $projectRequest = ProjectRequest::create([
-            'chat_id' => $chat->id,
-            'freelancer_id' => $chat->freelancer_id,
-            'client_id' => $chat->client_id,
-            'status' => 'pending',
-        ]);
-
-        // Send notification to client
-        Notification::notify(
-            $chat->client_id,
-            'project_request',
-            'Project Request',
-            "{$user->name} has requested to start a project with you.",
-            ['chat_id' => $chat->id, 'request_id' => $projectRequest->id]
-        );
-
-        return back()->with('success', 'Project request sent to client.');
-    }
-
-    public function approveProject(PreProjectChat $chat)
-    {
-        $user = Auth::user();
-
-        if ($chat->client_id !== $user->id) {
-            abort(403, 'Only the client can approve a project request.');
-        }
-
-        $projectRequest = $chat->projectRequests()->where('status', 'pending')->latest()->first();
-        if (!$projectRequest) {
-            return back()->with('error', 'No pending project request found.');
-        }
-
-        $projectRequest->update([
-            'status' => 'approved',
-            'approved_at' => now(),
-        ]);
-
-        // Send notification to freelancer
-        Notification::notify(
-            $chat->freelancer_id,
-            'project_approved',
-            'Project Approved',
-            "Your project request has been approved by {$user->name}. You can now start the project.",
-            ['chat_id' => $chat->id, 'request_id' => $projectRequest->id]
-        );
-
-        return back()->with('success', 'Project request approved.');
-    }
-
-    public function rejectProject(PreProjectChat $chat)
-    {
-        $user = Auth::user();
-
-        if ($chat->client_id !== $user->id) {
-            abort(403, 'Only the client can reject a project request.');
-        }
-
-        $projectRequest = $chat->projectRequests()->where('status', 'pending')->latest()->first();
-        if (!$projectRequest) {
-            return back()->with('error', 'No pending project request found.');
-        }
-
-        $projectRequest->update([
-            'status' => 'rejected',
-            'rejected_at' => now(),
-        ]);
-
-        // Send notification to freelancer
-        Notification::notify(
-            $chat->freelancer_id,
-            'project_rejected',
-            'Project Request Rejected',
-            "Your project request has been rejected by {$user->name}.",
-            ['chat_id' => $chat->id, 'request_id' => $projectRequest->id]
-        );
-
-        return back()->with('info', 'Project request rejected.');
-    }
-
-    public function archive(PreProjectChat $chat)
-    {
-        $user = Auth::user();
-
-        if (!$chat->isParticipant($user)) {
-            abort(403);
-        }
-
-        $chat->update(['status' => 'archived']);
-
-        return redirect()->route('marketplace.chats.index')
-            ->with('success', 'Chat archived.');
-    }
-
-    public function convert(Request $request, PreProjectChat $chat)
-    {
-        $user = Auth::user();
-
-        if ($chat->freelancer_id !== $user->id) {
-            abort(403, 'Only the freelancer can start a project.');
-        }
-
-        // Check for approved project request
-        $approvedRequest = $chat->projectRequests()
-            ->where('status', 'approved')
-            ->latest()
-            ->first();
-
-        if (!$approvedRequest) {
-            return back()->with('error', 'You need client approval before starting the project.');
-        }
-
-        // Allow conversion if chat is open OR archived OR already converted (in case of recreation)
-        // Archived chats can now be converted since archive functionality was removed
-
-        // If already converted, redirect to existing workspace
-        if ($chat->status === 'converted_to_workspace' && $chat->workspace_id) {
-            $workspace = \App\Models\Workspace::find($chat->workspace_id);
-            if ($workspace) {
-                session(['current_workspace_id' => $workspace->id]);
-                return redirect()->route('dashboard')
-                    ->with('info', "Workspace '{$workspace->name}' already exists. You've been redirected there.");
-            } else {
-                // Workspace was deleted, reset chat status to allow recreation
-                $chat->update([
-                    'status' => 'open',
-                    'workspace_id' => null
-                ]);
-            }
-        }
-
-        $data = $request->validate([
-            'workspace_name' => 'required|string|max:255',
-        ]);
-
-        $service = new WorkspaceCreationService();
-        $workspace = $service->createFromChat($chat, $data['workspace_name']);
-
-        // Set the new workspace as current
-        session(['current_workspace_id' => $workspace->id]);
-
-        return redirect()->route('dashboard')
-            ->with('success', "Workspace '{$workspace->name}' created! You can now manage the project.");
-    }
 
     /**
      * Delete a chat for the current user (user-specific soft delete).

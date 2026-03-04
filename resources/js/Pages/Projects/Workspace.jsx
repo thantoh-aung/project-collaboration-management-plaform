@@ -1,22 +1,22 @@
 import { Head, router } from '@inertiajs/react';
 import { useState, useEffect } from 'react';
 import { usePage } from '@inertiajs/react';
-import MainLayout from '@/Layouts/MainLayout';
-import { useWorkspace } from '@/Context/WorkspaceContext';
+import MainLayout from '@/layouts/MainLayout';
+import { useWorkspace } from '@/context/WorkspaceContext';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Textarea } from '@/components/ui/textarea';
-import { 
-  Card, 
-  CardContent, 
-  CardDescription, 
-  CardHeader, 
-  CardTitle 
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle
 } from '@/components/ui/card';
-import { 
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -40,9 +40,9 @@ import {
 } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
-import { 
-  Plus, 
-  Search, 
+import {
+  Plus,
+  Search,
   Calendar,
   Users,
   Filter,
@@ -52,8 +52,8 @@ import {
   AlertCircle,
   CheckCircle
 } from 'lucide-react';
-import ErrorBoundary from '@/Components/ErrorBoundary';
-import EnhancedTaskDetailDrawer from '@/Components/EnhancedTaskDetailDrawer';
+import ErrorBoundary from '@/components/ErrorBoundary';
+import EnhancedTaskDetailDrawer from '@/components/EnhancedTaskDetailDrawer';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 
 export default function ProjectWorkspace() {
@@ -86,15 +86,15 @@ function ProjectWorkspaceContent() {
   const project = props.project;
   const canCreateTasks = hasPermission('create_tasks');
   const canEditTasks = hasPermission('edit_tasks');
-  
+
   // Check if user can edit a specific task
   const canEditTask = (task) => {
     // Admins can edit any task
     if (auth?.user?.role === 'admin' || canEditTasks) return true;
-    
+
     // Clients cannot edit tasks
     if (auth?.user?.role === 'client') return false;
-    
+
     // Members can edit tasks if:
     // 1. Task is unassigned (assigned_to_user_id is null)
     // 2. Task is assigned to them
@@ -102,16 +102,16 @@ function ProjectWorkspaceContent() {
     const assignedUserId = task.assigned_to_user_id;
     const currentUserId = auth?.user?.id;
     const createdById = task.created_by_user_id;
-    
+
     // Unassigned tasks can be edited by all team members
     if (assignedUserId == null) {
       return true;
     }
-    
+
     // Assigned tasks can only be edited by the assigned user or creator
     return assignedUserId == currentUserId || createdById == currentUserId;
   };
-  
+
   // Filter team members to exclude clients (only team members can be assigned tasks)
   const assignableMembers = project?.members?.filter(member => member.pivot?.role !== 'client') || [];
 
@@ -120,14 +120,14 @@ function ProjectWorkspaceContent() {
     return (
       <MainLayout title={project?.name || 'Project'}>
         <div className="text-center py-12">
-          <div className="mx-auto w-24 h-24 bg-red-100 rounded-full flex items-center justify-center mb-4">
-            <AlertCircle className="h-12 w-12 text-red-600" />
+          <div className="mx-auto w-24 h-24 bg-red-500/15 rounded-full flex items-center justify-center mb-4 border border-red-500/20">
+            <AlertCircle className="h-12 w-12 text-red-400" />
           </div>
-          <h3 className="text-lg font-medium text-gray-900 mb-2">Workspace Error</h3>
-          <p className="text-gray-500 mb-4">
+          <h3 className="text-lg font-bold text-white mb-2">Workspace Error</h3>
+          <p className="text-white/40 mb-4">
             {error.message || 'Failed to load workspace information.'}
           </p>
-          <Button onClick={() => window.location.reload()}>
+          <Button onClick={() => window.location.reload()} className="bg-indigo-600/80 backdrop-blur-xl border border-indigo-500/30 hover:bg-indigo-500/80 text-white rounded-xl">
             Refresh Page
           </Button>
         </div>
@@ -147,7 +147,7 @@ function ProjectWorkspaceContent() {
               <Skeleton className="h-10 w-32" />
             </div>
           </div>
-          
+
           {/* Kanban Board Skeleton */}
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
             {[...Array(4)].map((_, i) => (
@@ -176,12 +176,12 @@ function ProjectWorkspaceContent() {
     return (
       <MainLayout title={project?.name || 'Project'}>
         <div className="text-center py-12">
-          <div className="mx-auto w-24 h-24 bg-yellow-100 rounded-full flex items-center justify-center mb-4">
-            <AlertCircle className="h-12 w-12 text-yellow-600" />
+          <div className="mx-auto w-24 h-24 bg-amber-500/15 rounded-full flex items-center justify-center mb-4 border border-amber-500/20">
+            <AlertCircle className="h-12 w-12 text-amber-400" />
           </div>
-          <h3 className="text-lg font-medium text-gray-900 mb-2">No Workspace Selected</h3>
-          <p className="text-gray-500 mb-4">Please select a workspace to view projects.</p>
-          <Button onClick={() => router.visit('/dashboard')}>
+          <h3 className="text-lg font-bold text-white mb-2">No Workspace Selected</h3>
+          <p className="text-white/40 mb-4">Please select a workspace to view projects.</p>
+          <Button onClick={() => router.visit('/dashboard')} className="bg-indigo-600/80 backdrop-blur-xl border border-indigo-500/30 hover:bg-indigo-500/80 text-white rounded-xl">
             Go to Dashboard
           </Button>
         </div>
@@ -203,7 +203,7 @@ function ProjectWorkspaceContent() {
       if (!currentWorkspace?.id) {
         return;
       }
-      
+
       // Load tasks
       const tasksResponse = await fetch(`/api/workspaces/${currentWorkspace.id}/projects/${project.id}/tasks`, {
         headers: {
@@ -211,7 +211,7 @@ function ProjectWorkspaceContent() {
           'X-Requested-With': 'XMLHttpRequest',
         }
       });
-      
+
       if (tasksResponse.ok) {
         const tasksData = await tasksResponse.json();
         console.log('📋 Tasks API Response:', tasksData);
@@ -228,7 +228,7 @@ function ProjectWorkspaceContent() {
           'X-Requested-With': 'XMLHttpRequest',
         }
       });
-      
+
       if (groupsResponse.ok) {
         const groupsData = await groupsResponse.json();
         console.log('📁 Groups API Response:', groupsData);
@@ -252,11 +252,11 @@ function ProjectWorkspaceContent() {
     if (!result.destination) return;
 
     const { source, destination, draggableId } = result;
-    
+
     // Find the task being moved
     const task = tasks.find(t => String(t.id) === String(draggableId));
     if (!task) return;
-    
+
     // Check if user can edit this specific task
     if (!canEditTask(task)) {
       console.log('🔍 Drag denied: User cannot edit this task');
@@ -375,22 +375,22 @@ function ProjectWorkspaceContent() {
   return (
     <MainLayout title={project?.name || 'Project'}>
       <Head title={`${project?.name} - CollabTool`} />
-      
+
       <div className="space-y-6">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold bg-gradient-to-r from-gray-900 to-gray-700 bg-clip-text text-transparent">{project?.name}</h1>
-            <p className="text-sm text-gray-500">{project?.description}</p>
+            <h1 className="text-3xl font-bold bg-gradient-to-r from-white to-gray-400 bg-clip-text text-transparent">{project?.name}</h1>
+            <p className="text-sm text-white/50 bg-transparent mb-0">{project?.description}</p>
             <div className="flex items-center gap-4 mt-2">
-              <Badge variant="secondary" className="text-xs">
+              <Badge variant="secondary" className="bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 text-xs">
                 {project?.status?.replace('_', ' ') || 'Active'}
               </Badge>
-              <div className="flex items-center gap-2 text-sm text-gray-500">
+              <div className="flex items-center gap-2 text-sm text-white/50">
                 <Calendar className="h-4 w-4" />
                 Created {new Date(project?.created_at).toLocaleDateString()}
               </div>
-              <div className="flex items-center gap-2 text-sm text-gray-500">
+              <div className="flex items-center gap-2 text-sm text-white/50">
                 <Users className="h-4 w-4" />
                 {project?.team_members?.length || 0} members
               </div>
@@ -398,27 +398,27 @@ function ProjectWorkspaceContent() {
           </div>
           <div className="flex gap-2">
             <Button
-              variant={viewMode === 'board' ? 'default' : 'outline'}
               size="sm"
               onClick={() => setViewMode('board')}
+              className={`rounded-xl text-xs font-bold transition-all ${viewMode === 'board' ? 'bg-indigo-600/80 text-white border border-indigo-500/30 shadow-[0_0_15px_rgba(99,102,241,0.2)]' : 'bg-white/[0.03] text-white/30 border border-white/[0.06] hover:bg-white/[0.06]'}`}
             >
               Board
             </Button>
             <Button
-              variant={viewMode === 'list' ? 'default' : 'outline'}
               size="sm"
               onClick={() => setViewMode('list')}
+              className={`rounded-xl text-xs font-bold transition-all ${viewMode === 'list' ? 'bg-indigo-600/80 text-white border border-indigo-500/30 shadow-[0_0_15px_rgba(99,102,241,0.2)]' : 'bg-white/[0.03] text-white/30 border border-white/[0.06] hover:bg-white/[0.06]'}`}
             >
               List
             </Button>
-            <Button variant="outline">
+            <Button className="rounded-xl bg-white/[0.03] text-white/30 border border-white/[0.06] hover:bg-white/[0.06] text-xs font-bold">
               <Filter className="h-4 w-4 mr-2" />
               Filters
             </Button>
             {canCreateTasks && (
               <Dialog open={isTaskDialogOpen} onOpenChange={setIsTaskDialogOpen}>
                 <DialogTrigger asChild>
-                  <Button>
+                  <Button className="rounded-xl bg-indigo-600/80 backdrop-blur-xl border border-indigo-500/30 hover:bg-indigo-500/80 text-white font-bold text-xs hover:shadow-[0_0_20px_rgba(99,102,241,0.3)] transition-all">
                     <Plus className="h-4 w-4 mr-2" />
                     Add Task
                   </Button>
@@ -509,96 +509,55 @@ function ProjectWorkspaceContent() {
 
         {/* Search Bar */}
         <div className="relative max-w-md">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-white/40" />
           <Input
             placeholder="Search tasks..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-10"
+            className="pl-10 bg-white/5 border-white/10 text-white placeholder-white/40 focus:border-indigo-500/50"
           />
         </div>
 
         {/* Project Statistics */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card>
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-gray-500">Total Tasks</span>
-                <span className="text-2xl font-bold text-gray-900">{tasks.length}</span>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-gray-500">Completed</span>
-                <span className="text-2xl font-bold text-green-600">
-                  {tasks.filter(t => t.completed_at).length}
-                </span>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-gray-500">In Progress</span>
-                <span className="text-2xl font-bold text-blue-600">
-                  {tasks.filter(t => !t.completed_at).length}
-                </span>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-gray-500">Overdue</span>
-                <span className="text-2xl font-bold text-red-600">
-                  {tasks.filter(t => t.due_on && new Date(t.due_on) < new Date() && !t.completed_at).length}
-                </span>
-              </div>
-            </CardContent>
-          </Card>
+          <div className="bg-white/[0.03] backdrop-blur-xl rounded-2xl border border-white/[0.06] p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold text-white/30 uppercase tracking-wider">Total Tasks</span>
+              <span className="text-2xl font-bold text-white">{tasks.length}</span>
+            </div>
+          </div>
+          <div className="bg-white/[0.03] backdrop-blur-xl rounded-2xl border border-white/[0.06] p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold text-white/30 uppercase tracking-wider">Completed</span>
+              <span className="text-2xl font-bold text-emerald-400">
+                {tasks.filter(t => t.completed_at).length}
+              </span>
+            </div>
+          </div>
+          <div className="bg-white/[0.03] backdrop-blur-xl rounded-2xl border border-white/[0.06] p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold text-white/30 uppercase tracking-wider">In Progress</span>
+              <span className="text-2xl font-bold text-indigo-400">
+                {tasks.filter(t => !t.completed_at).length}
+              </span>
+            </div>
+          </div>
+          <div className="bg-white/[0.03] backdrop-blur-xl rounded-2xl border border-white/[0.06] p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold text-white/30 uppercase tracking-wider">Overdue</span>
+              <span className="text-2xl font-bold text-red-400">
+                {tasks.filter(t => t.due_on && new Date(t.due_on) < new Date() && !t.completed_at).length}
+              </span>
+            </div>
+          </div>
         </div>
 
-        {/* DEBUG PANEL - Remove after fixing */}
-        <Card className="bg-yellow-50 border-2 border-yellow-400">
-          <CardHeader>
-            <CardTitle className="text-sm font-bold text-yellow-900">🔍 DEBUG INFO</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2 text-xs">
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <p className="font-semibold">Tasks Count: <span className="text-lg">{tasks.length}</span></p>
-                <p className="font-semibold">Groups Count: <span className="text-lg">{groups.length}</span></p>
-              </div>
-              <div>
-                <p className="font-semibold">Tasks by Group:</p>
-                {Object.keys(tasksByGroup).map(groupId => (
-                  <p key={groupId}>Group {groupId}: {tasksByGroup[groupId]?.length || 0} tasks</p>
-                ))}
-              </div>
-            </div>
-            {tasks.length > 0 && (
-              <details className="mt-2">
-                <summary className="cursor-pointer font-semibold">First Task Data</summary>
-                <pre className="mt-2 p-2 bg-white rounded text-[10px] overflow-auto max-h-40">
-                  {JSON.stringify(tasks[0], null, 2)}
-                </pre>
-              </details>
-            )}
-            {groups.length > 0 && (
-              <details className="mt-2">
-                <summary className="cursor-pointer font-semibold">First Group Data</summary>
-                <pre className="mt-2 p-2 bg-white rounded text-[10px] overflow-auto max-h-40">
-                  {JSON.stringify(groups[0], null, 2)}
-                </pre>
-              </details>
-            )}
-            {tasks.length === 0 && groups.length === 0 && (
-              <p className="text-red-600 font-bold">⚠️ NO DATA LOADED - Check console for API errors</p>
-            )}
-          </CardContent>
-        </Card>
+        {/* Debug Panel */}
+        {(tasks.length === 0 && groups.length === 0) && (
+          <div className="bg-amber-500/10 backdrop-blur-xl rounded-2xl border border-amber-500/20 p-4">
+            <p className="text-amber-400 font-bold text-sm">⚠️ No data loaded — check console for API errors</p>
+          </div>
+        )}
 
         {/* Main Content */}
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
@@ -608,19 +567,19 @@ function ProjectWorkspaceContent() {
               <DragDropContext onDragEnd={handleDragEnd}>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6 gap-4">
                   {groups.map((group) => (
-                    <Card key={group.id} className="border border-gray-200 bg-gray-50">
-                      <CardHeader className="pb-2 bg-white border-b border-gray-200">
+                    <Card key={group.id} className="border border-white/10 bg-white/5 backdrop-blur-md">
+                      <CardHeader className="pb-2 border-b border-white/10">
                         <div className="flex items-center justify-between">
-                          <CardTitle className="text-sm font-semibold text-gray-700">{group.name}</CardTitle>
+                          <CardTitle className="text-sm font-semibold text-white/90">{group.name}</CardTitle>
                           <div className="flex items-center gap-2">
-                            <Badge variant="secondary" className="text-xs bg-gray-100 text-gray-700">
+                            <Badge variant="secondary" className="text-xs bg-white/10 text-white/70">
                               {tasksByGroup[group.id]?.length || 0}
                             </Badge>
                             {canCreateTasks && (
                               <Button
                                 size="sm"
                                 variant="outline"
-                                className="h-7 px-2 text-xs"
+                                className="h-7 px-2 text-xs border-white/10 bg-transparent text-white/70 hover:bg-white/10"
                                 onClick={() => {
                                   setTaskForm(prev => ({ ...prev, group_id: String(group.id) }));
                                   setIsTaskDialogOpen(true);
@@ -637,9 +596,8 @@ function ProjectWorkspaceContent() {
                           <CardContent
                             ref={provided.innerRef}
                             {...provided.droppableProps}
-                            className={`space-y-3 min-h-[200px] p-3 ${
-                              snapshot.isDraggingOver ? 'bg-gray-50' : ''
-                            }`}
+                            className={`space-y-3 min-h-[200px] p-3 transition-colors duration-200 ${snapshot.isDraggingOver ? 'bg-white/5 border border-indigo-500/30' : ''
+                              }`}
                           >
                             {tasksByGroup[group.id]?.map((task, index) => (
                               <Draggable key={task.id} draggableId={String(task.id)} index={index} isDragDisabled={!canEditTask(task)}>
@@ -648,12 +606,11 @@ function ProjectWorkspaceContent() {
                                     ref={provided.innerRef}
                                     {...provided.draggableProps}
                                     {...provided.dragHandleProps}
-                                    className={`${
-                                      snapshot.isDragging ? 'opacity-50' : ''
-                                    }`}
+                                    className={`${snapshot.isDragging ? 'opacity-50' : ''
+                                      }`}
                                   >
-                                    <Card 
-                                      className="cursor-pointer hover:shadow-md transition-shadow bg-white border border-gray-200"
+                                    <Card
+                                      className="cursor-pointer transition-all duration-200 bg-white/5 border border-white/10 hover:border-indigo-500/30 hover:shadow-[0_4px_15px_rgba(79,70,229,0.15)] hover:-translate-y-0.5"
                                       onClick={() => {
                                         setSelectedTask(task);
                                         setShowTaskDetail(true);
@@ -661,14 +618,14 @@ function ProjectWorkspaceContent() {
                                     >
                                       <CardContent className="p-3 space-y-2">
                                         <div className="flex items-start justify-between">
-                                          <h4 className="text-sm font-medium leading-tight">{task.name}</h4>
+                                          <h4 className="text-sm font-medium leading-tight text-white">{task.name}</h4>
                                           {canEditTask(task) && (
                                             <DropdownMenu>
                                               <DropdownMenuTrigger asChild>
-                                                <Button 
-                                                  variant="ghost" 
-                                                  size="sm" 
-                                                  className="h-6 w-6 p-0"
+                                                <Button
+                                                  variant="ghost"
+                                                  size="sm"
+                                                  className="h-6 w-6 p-0 text-white/50 hover:text-white"
                                                   onClick={(e) => e.stopPropagation()}
                                                 >
                                                   <MoreHorizontal className="h-4 w-4" />
@@ -682,8 +639,8 @@ function ProjectWorkspaceContent() {
                                                 }}>
                                                   Edit
                                                 </DropdownMenuItem>
-                                                <DropdownMenuItem 
-                                                  className="text-red-600"
+                                                <DropdownMenuItem
+                                                  className="text-red-400"
                                                   onClick={async (e) => {
                                                     e.stopPropagation();
                                                     if (confirm('Are you sure you want to delete this task?')) {
@@ -708,18 +665,18 @@ function ProjectWorkspaceContent() {
                                           )}
                                         </div>
                                         {task.description && (
-                                          <p className="text-xs text-gray-600 line-clamp-2">{task.description}</p>
+                                          <p className="text-xs text-white/50 line-clamp-2">{task.description}</p>
                                         )}
-                                        <div className="flex items-center gap-2 text-xs text-gray-500">
+                                        <div className="flex items-center gap-2 text-xs text-white/40">
                                           {task.assigned_to_user && (
                                             <div className="flex items-center gap-1">
-                                              <Avatar className="h-5 w-5">
+                                              <Avatar className="h-5 w-5 border border-white/10">
                                                 <AvatarImage src={task.assigned_to_user.avatar_url} />
-                                                <AvatarFallback className="text-[10px]">
+                                                <AvatarFallback className="text-[10px] bg-indigo-600/50 text-white">
                                                   {task.assigned_to_user.name?.charAt(0)}
                                                 </AvatarFallback>
                                               </Avatar>
-                                              <span>{task.assigned_to_user.name}</span>
+                                              <span className="text-white/60">{task.assigned_to_user.name}</span>
                                             </div>
                                           )}
                                           {task.due_on && (
@@ -736,8 +693,8 @@ function ProjectWorkspaceContent() {
                               </Draggable>
                             ))}
                             {(!tasksByGroup[group.id] || tasksByGroup[group.id].length === 0) && (
-                              <div className="text-center text-gray-400 py-8">
-                                <p className="text-sm">No tasks</p>
+                              <div className="text-center text-white/30 py-8">
+                                <p className="text-sm font-medium">No tasks</p>
                               </div>
                             )}
                             {provided.placeholder}
@@ -754,82 +711,78 @@ function ProjectWorkspaceContent() {
           {/* List View */}
           {viewMode === 'list' && (
             <div className="lg:col-span-3">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Tasks</CardTitle>
-                  <CardDescription>All tasks in the project</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-2">
-                    {tasks.map((task) => (
-                      <div key={task.id} className="flex items-center justify-between p-3 border rounded-lg hover:bg-gray-50">
-                        <div className="flex-1">
-                          <h4 className="text-sm font-medium">{task.name}</h4>
-                          <div className="flex items-center gap-4 text-xs text-gray-500 mt-1">
-                            <Badge variant="outline">{task.task_group?.name}</Badge>
-                            {task.assigned_to_user && (
-                              <span>Assigned to {task.assigned_to_user.name}</span>
-                            )}
-                            {task.due_on && (
-                              <span>Due {new Date(task.due_on).toLocaleDateString()}</span>
-                            )}
-                          </div>
+              <div className="bg-white/[0.03] backdrop-blur-xl rounded-2xl border border-white/[0.06] overflow-hidden">
+                <div className="p-5 border-b border-white/[0.06]">
+                  <h3 className="text-sm font-bold text-white">Tasks</h3>
+                  <p className="text-[10px] text-white/20 mt-0.5">All tasks in the project</p>
+                </div>
+                <div className="p-4 space-y-2">
+                  {tasks.map((task) => (
+                    <div key={task.id} className="flex items-center justify-between p-3 rounded-xl bg-white/[0.02] border border-white/[0.04] hover:bg-white/[0.05] transition-colors">
+                      <div className="flex-1">
+                        <h4 className="text-sm font-bold text-white">{task.name}</h4>
+                        <div className="flex items-center gap-4 text-xs text-white/30 mt-1">
+                          <Badge variant="outline" className="border-white/10 text-white/40 text-[10px]">{task.task_group?.name}</Badge>
+                          {task.assigned_to_user && (
+                            <span>Assigned to {task.assigned_to_user.name}</span>
+                          )}
+                          {task.due_on && (
+                            <span>Due {new Date(task.due_on).toLocaleDateString()}</span>
+                          )}
                         </div>
-                        {canEditTasks && (
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="sm">
-                                <MoreHorizontal className="h-4 w-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem>Edit</DropdownMenuItem>
-                              <DropdownMenuItem className="text-red-600">Delete</DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        )}
                       </div>
-                    ))}
-                    {tasks.length === 0 && (
-                      <div className="text-center text-gray-400 py-8">
-                        <p className="text-sm">No tasks yet</p>
-                      </div>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
+                      {canEditTasks && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="sm" className="text-white/30 hover:text-white hover:bg-white/[0.06]">
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem>Edit</DropdownMenuItem>
+                            <DropdownMenuItem className="text-red-400">Delete</DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
+                    </div>
+                  ))}
+                  {tasks.length === 0 && (
+                    <div className="text-center text-white/20 py-8">
+                      <p className="text-sm">No tasks yet</p>
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
           )}
 
           {/* Filters Panel */}
           <div className="lg:col-span-1">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Filters</CardTitle>
-                <CardDescription>
-                  Refine your task view
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
+            <div className="bg-white/[0.03] backdrop-blur-xl rounded-2xl border border-white/[0.06] overflow-hidden">
+              <div className="p-5 border-b border-white/[0.06]">
+                <h3 className="text-sm font-bold text-white">Filters</h3>
+                <p className="text-[10px] text-white/20 mt-0.5">Refine your task view</p>
+              </div>
+              <div className="p-5 space-y-6">
                 {/* Project Info */}
                 <div>
-                  <h4 className="text-sm font-medium mb-3">Project Info</h4>
+                  <h4 className="text-[10px] font-bold text-white/30 mb-3 uppercase tracking-wider">Project Info</h4>
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-sm text-gray-500">Status</span>
-                      <Badge variant="secondary" className="text-xs">
+                      <span className="text-xs text-white/30">Status</span>
+                      <Badge className="text-[10px] bg-indigo-500/15 text-indigo-400 border border-indigo-500/20">
                         {project?.status?.replace('_', ' ') || 'Active'}
                       </Badge>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-sm text-gray-500">Created</span>
-                      <span className="text-sm text-gray-900">
+                      <span className="text-xs text-white/30">Created</span>
+                      <span className="text-xs text-white/50">
                         {new Date(project?.created_at).toLocaleDateString()}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-sm text-gray-500">Team Size</span>
-                      <span className="text-sm text-gray-900">
+                      <span className="text-xs text-white/30">Team Size</span>
+                      <span className="text-xs text-white/50">
                         {project?.team_members?.length || 0} members
                       </span>
                     </div>
@@ -838,14 +791,14 @@ function ProjectWorkspaceContent() {
 
                 {/* Quick Actions */}
                 <div>
-                  <h4 className="text-sm font-medium mb-3">Quick Actions</h4>
+                  <h4 className="text-[10px] font-bold text-white/30 mb-3 uppercase tracking-wider">Quick Actions</h4>
                   <div className="space-y-2">
-                    <Button variant="outline" size="sm" className="w-full">
+                    <Button size="sm" className="w-full rounded-xl bg-white/[0.03] text-white/30 border border-white/[0.06] hover:bg-white/[0.06] text-xs font-bold">
                       <Filter className="h-4 w-4 mr-2" />
                       Clear Filters
                     </Button>
                     {hasPermission('manage_users') && (
-                      <Button variant="outline" size="sm" className="w-full">
+                      <Button size="sm" className="w-full rounded-xl bg-white/[0.03] text-white/30 border border-white/[0.06] hover:bg-white/[0.06] text-xs font-bold">
                         <Users className="h-4 w-4 mr-2" />
                         Invite Members
                       </Button>
@@ -856,12 +809,12 @@ function ProjectWorkspaceContent() {
                 {/* Groups */}
                 {groups.length > 0 && (
                   <div>
-                    <h4 className="text-sm font-medium mb-3">Columns</h4>
+                    <h4 className="text-[10px] font-bold text-white/30 mb-3 uppercase tracking-wider">Columns</h4>
                     <div className="space-y-2">
                       {groups.map((group) => (
                         <div key={group.id} className="flex items-center justify-between">
-                          <span className="text-sm">{group.name}</span>
-                          <Badge variant="outline" className="text-xs">
+                          <span className="text-xs text-white/40">{group.name}</span>
+                          <Badge className="text-[10px] bg-white/[0.06] text-white/30 border border-white/[0.08]">
                             {tasksByGroup[group.id]?.length || 0}
                           </Badge>
                         </div>
@@ -872,68 +825,67 @@ function ProjectWorkspaceContent() {
 
                 {/* Team Members */}
                 <div>
-                  <h4 className="text-sm font-medium mb-3">Team Members</h4>
+                  <h4 className="text-[10px] font-bold text-white/30 mb-3 uppercase tracking-wider">Team Members</h4>
                   <div className="space-y-2">
                     <div className="flex items-center gap-2">
-                      <User className="h-4 w-4 text-gray-400" />
-                      <span className="text-sm">Unassigned</span>
+                      <User className="h-4 w-4 text-white/15" />
+                      <span className="text-xs text-white/30">Unassigned</span>
                     </div>
-                    {/* Add actual team members here */}
                   </div>
                 </div>
 
                 {/* Due Date */}
                 <div>
-                  <h4 className="text-sm font-medium mb-3">Due Date</h4>
+                  <h4 className="text-[10px] font-bold text-white/30 mb-3 uppercase tracking-wider">Due Date</h4>
                   <div className="space-y-3">
                     <div className="flex items-center space-x-2">
-                      <Checkbox id="overdue" />
-                      <Label htmlFor="overdue" className="text-sm">Overdue</Label>
+                      <Checkbox id="overdue" className="border-white/10" />
+                      <Label htmlFor="overdue" className="text-xs text-white/40">Overdue</Label>
                     </div>
                     <div className="flex items-center space-x-2">
-                      <Checkbox id="due-today" />
-                      <Label htmlFor="due-today" className="text-sm">Due Today</Label>
+                      <Checkbox id="due-today" className="border-white/10" />
+                      <Label htmlFor="due-today" className="text-xs text-white/40">Due Today</Label>
                     </div>
                     <div className="flex items-center space-x-2">
-                      <Checkbox id="due-week" />
-                      <Label htmlFor="due-week" className="text-sm">Due This Week</Label>
+                      <Checkbox id="due-week" className="border-white/10" />
+                      <Label htmlFor="due-week" className="text-xs text-white/40">Due This Week</Label>
                     </div>
                   </div>
                 </div>
 
                 {/* Labels */}
                 <div>
-                  <h4 className="text-sm font-medium mb-3">Labels</h4>
+                  <h4 className="text-[10px] font-bold text-white/30 mb-3 uppercase tracking-wider">Labels</h4>
                   <div className="flex flex-wrap gap-2">
-                    <Badge variant="outline" className="text-xs">Bug</Badge>
-                    <Badge variant="outline" className="text-xs">Feature</Badge>
-                    <Badge variant="outline" className="text-xs">Enhancement</Badge>
-                    <Badge variant="outline" className="text-xs">Urgent</Badge>
-                    <Badge variant="outline" className="text-xs">Documentation</Badge>
-                    <Badge variant="outline" className="text-xs">Review</Badge>
+                    <Badge className="text-[10px] bg-red-500/15 text-red-400 border border-red-500/20">Bug</Badge>
+                    <Badge className="text-[10px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">Feature</Badge>
+                    <Badge className="text-[10px] bg-blue-500/15 text-blue-400 border border-blue-500/20">Enhancement</Badge>
+                    <Badge className="text-[10px] bg-amber-500/15 text-amber-400 border border-amber-500/20">Urgent</Badge>
+                    <Badge className="text-[10px] bg-purple-500/15 text-purple-400 border border-purple-500/20">Documentation</Badge>
+                    <Badge className="text-[10px] bg-cyan-500/15 text-cyan-400 border border-cyan-500/20">Review</Badge>
                   </div>
                 </div>
 
                 {/* Priority */}
                 <div>
-                  <h4 className="text-sm font-medium mb-3">Priority</h4>
+                  <h4 className="text-[10px] font-bold text-white/30 mb-3 uppercase tracking-wider">Priority</h4>
                   <div className="space-y-2">
                     <div className="flex items-center space-x-2">
-                      <input type="checkbox" id="priority-high" className="rounded" />
-                      <Label htmlFor="priority-high" className="text-sm">High</Label>
+                      <input type="checkbox" id="priority-high" className="rounded border-white/10 bg-white/[0.04]" />
+                      <Label htmlFor="priority-high" className="text-xs text-white/40">High</Label>
                     </div>
                     <div className="flex items-center space-x-2">
-                      <input type="checkbox" id="priority-medium" className="rounded" />
-                      <Label htmlFor="priority-medium" className="text-sm">Medium</Label>
+                      <input type="checkbox" id="priority-medium" className="rounded border-white/10 bg-white/[0.04]" />
+                      <Label htmlFor="priority-medium" className="text-xs text-white/40">Medium</Label>
                     </div>
                     <div className="flex items-center space-x-2">
-                      <input type="checkbox" id="priority-low" className="rounded" />
-                      <Label htmlFor="priority-low" className="text-sm">Low</Label>
+                      <input type="checkbox" id="priority-low" className="rounded border-white/10 bg-white/[0.04]" />
+                      <Label htmlFor="priority-low" className="text-xs text-white/40">Low</Label>
                     </div>
                   </div>
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+            </div>
           </div>
         </div>
       </div>

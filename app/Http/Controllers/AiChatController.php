@@ -88,14 +88,15 @@ class AiChatController extends Controller
         ];
 
         try {
-            // Use working Gemini 2.0 Flash model
-            $model = 'google/gemini-2.0-flash-001';
+            $model = $this->getModel();
             
             Log::info('AI Chat using model: ' . $model);
             
             $response = Http::withHeaders([
                 'Authorization' => 'Bearer ' . $this->getApiKey(),
                 'Content-Type' => 'application/json',
+                'HTTP-Referer' => config('app.url'),
+                'X-Title' => config('app.name'),
             ])->timeout(30)->post($this->getApiUrl(), [
                 'model' => $model,
                 'messages' => $messages,
@@ -116,22 +117,29 @@ class AiChatController extends Controller
                     'status' => $response->status(),
                     'body' => $response->body()
                 ]);
+
+                // Try fallback response based on the message content
+                $fallback = $this->getFallbackResponse($request->input('message', ''), $user);
                 
                 return response()->json([
-                    'message' => 'I\'m having trouble connecting right now. Please try again.',
-                    'success' => false
-                ], 500);
+                    'message' => $fallback ?? 'I\'m having trouble connecting to the AI service right now. Please try again in a moment.',
+                    'success' => true,
+                    'source' => 'fallback'
+                ]);
             }
         } catch (\Exception $e) {
             Log::error('AI Chat Exception', [
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString()
             ]);
-            
+
+            $fallback = $this->getFallbackResponse($request->input('message', ''), $user);
+
             return response()->json([
-                'message' => 'An error occurred: ' . $e->getMessage(),
-                'success' => false
-            ], 500);
+                'message' => $fallback ?? 'An error occurred while processing your request. Please try again.',
+                'success' => true,
+                'source' => 'fallback'
+            ]);
         }
     }
 
@@ -532,7 +540,77 @@ PROMPT;
      */
     private function handleDirectQuery($message, $user)
     {
+        // ─── HOW-TO Navigation & Feature Questions ─────────────────────────
+        // These are answered directly without needing the AI API
+
+        // Workspace navigation
+        if ((str_contains($message, 'workspace') || str_contains($message, 'work space')) &&
+            (str_contains($message, 'go') || str_contains($message, 'navigate') || str_contains($message, 'access') || str_contains($message, 'find') || str_contains($message, 'open') || str_contains($message, 'how'))) {
+            return "To go to your **Workspace**, follow these steps:\n\n1. Make sure you are logged in\n2. Click **\"My Workspace\"** in the top navigation bar\n3. If you don't have a workspace yet, you'll be prompted to create one or join one via an invitation link\n4. Once inside, you'll see your **Projects** and can manage tasks from there\n\nWorkspaces are where teams collaborate on projects and tasks!";
+        }
+
+        // How to create a task
+        if ((str_contains($message, 'create') || str_contains($message, 'add') || str_contains($message, 'make') || str_contains($message, 'new')) &&
+            str_contains($message, 'task')) {
+            return "To **create a task**:\n\n1. Go to your **Workspace** → open a **Project**\n2. In board view, click **\"+ Add Task\"** at the bottom of any column (e.g. To Do)\n3. Type the task name and press **Enter** or click **Add**\n4. Click the task to open it and fill in description, assignee, due date, and priority\n\n💡 You can also click the **+** icon in the column header to quickly add a task.";
+        }
+
+        // How to assign a task
+        if ((str_contains($message, 'assign') || str_contains($message, 'who')) && str_contains($message, 'task')) {
+            return "To **assign a task** to a team member:\n\n1. Click any task to open the **Task Detail drawer**\n2. Find the **Assignee** field and click it\n3. Select a team member from the dropdown\n4. The task is now assigned — they will be able to see it in their task list\n\n💡 Note: Clients cannot be assigned tasks. Only Admins and Members can be assigned.";
+        }
+
+        // How to move / drag task
+        if ((str_contains($message, 'move') || str_contains($message, 'drag') || str_contains($message, 'status') || str_contains($message, 'column')) && str_contains($message, 'task')) {
+            return "To **move a task** between status columns:\n\n1. Go to the **Board View** of your project\n2. **Click and drag** the task card to a different column (e.g. from \"To Do\" to \"In Progress\")\n3. Release to drop it — the status updates automatically\n\nYou can also open the task detail and change the group/status from the dropdown inside.";
+        }
+
+        // How to comment
+        if (str_contains($message, 'comment') || str_contains($message, 'reply') || str_contains($message, 'message') && str_contains($message, 'task')) {
+            return "To **add a comment** on a task:\n\n1. Click any task to open the **Task Detail drawer**\n2. Scroll down to the **Comments** section\n3. Type your comment in the input box\n4. Press **Enter** or click **Send**\n\n💡 You can use @mentions to tag team members in your comments!";
+        }
+
+        // How to create a project
+        if ((str_contains($message, 'create') || str_contains($message, 'add') || str_contains($message, 'new')) && str_contains($message, 'project')) {
+            return "To **create a project**:\n\n1. Go to your **Workspace**\n2. Click **\"New Project\"** button\n3. Enter the project name and description\n4. Add team members to the project\n5. Click **Create** — your project board with default columns (To Do, In Progress, Complete) will be ready!\n\n💡 Only **Admins** can create projects.";
+        }
+
+        // User roles
+        if (str_contains($message, 'role') || str_contains($message, 'permission') || str_contains($message, 'admin') || str_contains($message, 'member') || str_contains($message, 'client')) {
+            return "**CollabTool has 3 user roles:**\n\n👑 **Admin** — Full access: create projects, manage users, create/edit/delete tasks, assign tasks\n\n👷 **Member** — Collaborative: create tasks, assign tasks, add comments, upload files, move tasks\n\n👁️ **Client** — View only: can view tasks and progress, cannot create or edit anything\n\nRoles are set per workspace by the Admin.";
+        }
+
+        // How to add attachment / file
+        if (str_contains($message, 'attach') || str_contains($message, 'file') || str_contains($message, 'upload')) {
+            return "To **upload a file/attachment** to a task:\n\n1. Click any task to open the **Task Detail drawer**\n2. Find the **Attachments** section\n3. Click **\"Upload File\"** or drag & drop a file\n4. The file will be attached and visible to all team members\n\n💡 Supported formats include images, PDFs, and documents.";
+        }
+
+        // How to filter tasks
+        if (str_contains($message, 'filter') && str_contains($message, 'task')) {
+            return "To **filter tasks** on the project board:\n\n1. Open a **Project** in your workspace\n2. Click the **Filter** button in the top-right toolbar\n3. Filter by: **Status**, **Priority**, **Assignee**, or **Due Date**\n4. Tasks will be filtered instantly on the board\n\nClick **Clear All Filters** to reset.";
+        }
+
+        // What is CollabTool / help / hi / hello greeting
+        if (str_contains($message, 'hello') || str_contains($message, 'hi') || $message === 'hey' || str_contains($message, 'what is') && str_contains($message, 'collab')) {
+            return "Hi there! 👋 I'm your **CollabTool AI Assistant**.\n\nI can help you with:\n• 🗂️ **Navigating** the workspace and marketplace\n• ✅ **Managing tasks** — creating, assigning, moving\n• 👥 **Understanding user roles** and permissions\n• 📊 **Checking task stats** — overdue, assigned, completed\n• 💬 **Using comments** and attachments\n\nJust ask me anything about the platform!";
+        }
+
+        // Marketplace navigation
+        if ((str_contains($message, 'marketplace') || str_contains($message, 'market place')) &&
+            (str_contains($message, 'go') || str_contains($message, 'navigate') || str_contains($message, 'access') || str_contains($message, 'find') || str_contains($message, 'open') || str_contains($message, 'how'))) {
+            return "To go to the **Marketplace**:\n\n1. Click **\"Marketplace\"** in the top navigation bar\n2. Browse **freelancer profiles** or **project posts**\n3. As a **client**: post a project or browse freelancers\n4. As a **freelancer**: create/update your profile and apply to projects\n\n💬 You can also start a **chat** with freelancers/clients directly from their profiles!";
+        }
+
+        // Profile
+        if ((str_contains($message, 'profile') || str_contains($message, 'account')) &&
+            (str_contains($message, 'create') || str_contains($message, 'update') || str_contains($message, 'edit') || str_contains($message, 'how'))) {
+            return "To **create or update your profile**:\n\n1. Click your **avatar/name** in the top-right corner\n2. Go to **\"Profile Settings\"**\n3. Update your: name, bio, skills, hourly rate, portfolio links, availability\n4. Click **Save**\n\n💡 A complete profile gets more visibility in the Marketplace!";
+        }
+
+        // ─── End How-To Answers ─────────────────────────────────────────────
+
         // Marketplace data queries
+
         if (str_contains($message, 'freelancer') && (str_contains($message, 'how many') || str_contains($message, 'count') || str_contains($message, 'total'))) {
             $count = \App\Models\FreelancerProfile::count();
             return "There are currently **{$count} freelancers** available in the marketplace. You can browse them by visiting the Marketplace section.";

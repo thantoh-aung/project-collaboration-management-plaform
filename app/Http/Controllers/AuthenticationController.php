@@ -159,7 +159,7 @@ class AuthenticationController extends Controller
                 if (!$user->onboarding_completed) {
                     return redirect()->route('onboarding.profile');
                 }
-                return redirect()->route('marketplace.home');
+                return redirect()->route('home');
             }
 
             if ($user->usage_type === 'team_member') {
