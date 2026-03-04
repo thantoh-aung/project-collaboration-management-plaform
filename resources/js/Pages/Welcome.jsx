@@ -25,7 +25,7 @@ export default function Welcome() {
     const steps = [
         { step: 1, title: 'Discover Talent', description: 'Browse our marketplace of skilled freelancers. View profiles, portfolios, and reviews to find your perfect match.' },
         { step: 2, title: 'Create Agreement', description: 'Discuss project details, agree on terms, and establish milestones with clear communication and expectations.' },
-        { step: 3, title: 'Execute & Deliver', description: 'Work in dedicated workspaces with task management, time tracking, and secure payment release upon completion.' },
+        { step: 3, title: 'Execute & Deliver', description: 'Work in dedicated workspaces with task management, time tracking, and release upon completion.' },
     ];
 
     const stats = [

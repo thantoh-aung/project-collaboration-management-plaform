@@ -34,9 +34,9 @@ export default function FreelancerProfilePage({ profile, reviews, hasExistingCha
 
     const handleCollab = () => {
         if (hasExistingCollab) {
-            window.location.href = route('marketplace.collaborations.show', existingCollabId);
+            window.location.href = route('collaborations.show', existingCollabId);
         } else {
-            postCollab(route('marketplace.collaborations.store'));
+            postCollab(route('collaborations.store'));
         }
     };
 

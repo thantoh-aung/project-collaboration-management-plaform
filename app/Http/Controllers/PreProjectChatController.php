@@ -195,7 +195,7 @@ class PreProjectChatController extends Controller
                 ->delete();
         }
 
-        return redirect()->route('marketplace.chats.show', $chat->id);
+        return redirect()->route('chats.show', $chat->id);
     }
 
     public function show(PreProjectChat $chat)
@@ -691,7 +691,7 @@ class PreProjectChatController extends Controller
         ]);
 
         // Redirect back to chats list (Inertia-compatible)
-        return redirect()->route('marketplace.chats.index')
+        return redirect()->route('chats.index')
             ->with('success', 'Chat deleted successfully.');
     }
 
@@ -711,7 +711,7 @@ class PreProjectChatController extends Controller
             ->where('chat_id', $chat->id)
             ->delete();
 
-        return redirect()->route('marketplace.chats.show', $chat->id)
+        return redirect()->route('chats.show', $chat->id)
             ->with('success', 'Chat restored successfully.');
     }
 }

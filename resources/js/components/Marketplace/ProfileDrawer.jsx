@@ -39,10 +39,10 @@ export default function ProfileDrawer({ isOpen, onClose, userId }) {
 
     const handleCollab = () => {
         if (profile.hasExistingCollab) {
-            router.visit(route('marketplace.collaborations.show', profile.existingCollabId));
+            router.visit(route('collaborations.show', profile.existingCollabId));
         } else {
             setIsCollaborating(true);
-            router.post(route('marketplace.collaborations.store'),
+            router.post(route('collaborations.store'),
                 { partner_id: userId },
                 { onFinish: () => setIsCollaborating(false) }
             );

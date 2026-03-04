@@ -47,9 +47,9 @@ export default function FreelancerDrawer({ slug, onClose }) {
 
     const handleCollab = () => {
         if (data?.hasExistingCollab && data?.existingCollabId) {
-            router.visit(route('marketplace.collaborations.show', data.existingCollabId));
+            router.visit(route('collaborations.show', data.existingCollabId));
         } else {
-            router.post(route('marketplace.collaborations.store'), { partner_id: profile.user_id || user.id });
+            router.post(route('collaborations.store'), { partner_id: profile.user_id || user.id });
         }
     };
 
