@@ -49,6 +49,17 @@ function ProjectCreateContent() {
   const { currentWorkspace, userRole, loading, error, hasPermission } = useWorkspace();
   const [selectedMembers, setSelectedMembers] = useState([]);
 
+  // useForm must be called unconditionally before any early returns.
+  // React requires all hooks to run in the same order on every render.
+  const { data, setData, post, processing, errors, reset } = useForm({
+    name: '',
+    description: '',
+    status: 'active',
+    start_date: new Date().toISOString().split('T')[0],
+    due_date: '',
+    members: [],
+  });
+
   if (error) {
     return (
       <MainLayout title="Create Project">
@@ -67,15 +78,6 @@ function ProjectCreateContent() {
       </MainLayout>
     );
   }
-
-  const { data, setData, post, processing, errors, reset } = useForm({
-    name: '',
-    description: '',
-    status: 'active',
-    start_date: new Date().toISOString().split('T')[0],
-    due_date: '',
-    members: [],
-  });
 
   const submit = (e) => {
     e.preventDefault();

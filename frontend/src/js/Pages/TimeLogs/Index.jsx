@@ -13,7 +13,8 @@ import {
   Clock,
   User,
   Calendar,
-  DollarSign
+  DollarSign,
+  CheckSquare
 } from 'lucide-react';
 
 export default function TimeLogsIndex() {

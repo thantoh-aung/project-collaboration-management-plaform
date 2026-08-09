@@ -80,7 +80,7 @@ export default function PostProject() {
     const clearFormData = () => { setData({ title: '', description: '', budget_min: '', budget_max: '', budget_type: 'fixed', budget_currency: 'USD', deadline: '', skills: [], country: 'United States', timezone: 'UTC-5' }); localStorage.removeItem('project_post_data'); };
 
     const convertDeadlineToDate = (deadline) => {
-        const today = new Date(); let t = new Date(today);
+        const today = new Date(); const t = new Date(today);
         switch (deadline) { case '1_week': t.setDate(today.getDate() + 7); break; case '2_weeks': t.setDate(today.getDate() + 14); break; case '1_month': t.setMonth(today.getMonth() + 1); break; case '3_months': t.setMonth(today.getMonth() + 3); break; case '6_months': t.setMonth(today.getMonth() + 6); break; default: return null; }
         return t.toISOString().split('T')[0];
     };

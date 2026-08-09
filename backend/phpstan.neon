@@ -9,6 +9,3 @@ parameters:
 
     # Ignore errors from generated code or third-party packages
     ignoreErrors: []
-
-    # Do not require docblocks on all methods (keep practical for Laravel)
-    checkGenericClassInNonGenericObjectType: false

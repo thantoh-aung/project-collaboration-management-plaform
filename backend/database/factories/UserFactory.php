@@ -24,11 +24,15 @@ class UserFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => fake()->name(),
-            'email' => fake()->unique()->safeEmail(),
+            'name'              => fake()->name(),
+            'email'             => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
-            'password' => static::$password ??= Hash::make('password'),
-            'remember_token' => Str::random(10),
+            'password'          => static::$password ??= Hash::make('password'),
+            'remember_token'    => Str::random(10),
+            // usage_type is required by ProposalControllerTest and other feature tests.
+            // Default to 'freelancer'; override with ->client() or ->freelancer() states.
+            'usage_type'        => 'freelancer',
+            'onboarding_completed' => true,
         ];
     }
 
@@ -39,6 +43,26 @@ class UserFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'email_verified_at' => null,
+        ]);
+    }
+
+    /**
+     * Set usage_type to 'client'.
+     */
+    public function client(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'usage_type' => 'client',
+        ]);
+    }
+
+    /**
+     * Set usage_type to 'freelancer'.
+     */
+    public function freelancer(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'usage_type' => 'freelancer',
         ]);
     }
 }

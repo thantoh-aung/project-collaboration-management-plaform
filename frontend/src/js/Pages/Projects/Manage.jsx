@@ -1,4 +1,4 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import MainLayout from '@/Layouts/MainLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -42,7 +42,7 @@ export default function ProjectManage({ project, workspaceUsers, teamMembers, cl
 
   const handleRemoveMember = (userId) => {
     if (confirm('Are you sure you want to remove this team member?')) {
-      useForm().delete(`/projects/${project.id}/members/${userId}`, {
+      router.delete(`/projects/${project.id}/members/${userId}`, {
         onSuccess: () => window.location.reload(),
       });
     }
@@ -57,7 +57,7 @@ export default function ProjectManage({ project, workspaceUsers, teamMembers, cl
 
   const handleRemoveClient = (userId) => {
     if (confirm('Are you sure you want to remove this client?')) {
-      useForm().delete(`/projects/${project.id}/clients/${userId}`, {
+      router.delete(`/projects/${project.id}/clients/${userId}`, {
         onSuccess: () => window.location.reload(),
       });
     }

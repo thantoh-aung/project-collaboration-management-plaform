@@ -115,6 +115,13 @@ function ProjectWorkspaceContent() {
   // Filter team members to exclude clients (only team members can be assigned tasks)
   const assignableMembers = project?.members?.filter(member => member.pivot?.role !== 'client') || [];
 
+  // Load tasks and groups — must be declared before early returns (React hooks rule)
+  useEffect(() => {
+    if (project?.id && currentWorkspace?.id) {
+      loadProjectData();
+    }
+  }, [project?.id, currentWorkspace?.id]);
+
   // Handle workspace context errors
   if (error) {
     return (
@@ -188,13 +195,6 @@ function ProjectWorkspaceContent() {
       </MainLayout>
     );
   }
-
-  // Load tasks and groups
-  useEffect(() => {
-    if (project?.id && currentWorkspace?.id) {
-      loadProjectData();
-    }
-  }, [project?.id, currentWorkspace?.id]);
 
   const loadProjectData = async () => {
     try {

@@ -36,7 +36,7 @@ export default function ChatList({ chats }) {
         const matchesSearch = !searchQuery ||
             otherUser?.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
             chat.messages?.[0]?.body?.toLowerCase().includes(searchQuery.toLowerCase());
-        let matchesFilter = activeFilter === 'all' || chat.category === activeFilter;
+        const matchesFilter = activeFilter === 'all' || chat.category === activeFilter;
         return matchesSearch && matchesFilter;
     }) || [];
 
