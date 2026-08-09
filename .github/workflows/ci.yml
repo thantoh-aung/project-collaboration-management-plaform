@@ -1,0 +1,107 @@
+name: CI — Lint, Analyse & Test
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  # ── Job 1: PHPStan Static Analysis ────────────────────────────────────────
+  phpstan:
+    name: PHPStan (level 5)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql, mbstring, bcmath, zip, intl
+          coverage: none
+
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: toetoeLab/backend/vendor
+          key: php-${{ runner.os }}-${{ hashFiles('toetoeLab/backend/composer.lock') }}
+          restore-keys: php-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+        working-directory: toetoeLab/backend
+
+      - name: Run PHPStan
+        run: ./vendor/bin/phpstan analyse --error-format=github --no-progress
+        working-directory: toetoeLab/backend
+
+  # ── Job 2: PHP Unit Tests ─────────────────────────────────────────────────
+  tests:
+    name: PHPUnit Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql, mbstring, bcmath, zip, intl, sqlite3
+          coverage: none
+
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: toetoeLab/backend/vendor
+          key: php-${{ runner.os }}-${{ hashFiles('toetoeLab/backend/composer.lock') }}
+          restore-keys: php-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+        working-directory: toetoeLab/backend
+
+      - name: Copy .env for testing
+        run: cp .env.example .env && php artisan key:generate
+        working-directory: toetoeLab/backend
+        env:
+          APP_ENV: testing
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ':memory:'
+
+      - name: Run PHPUnit test suite
+        run: php artisan test --stop-on-failure
+        working-directory: toetoeLab/backend
+        env:
+          APP_ENV: testing
+          APP_KEY: ${{ secrets.APP_KEY }}
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ':memory:'
+
+  # ── Job 3: ESLint Frontend ────────────────────────────────────────────────
+  eslint:
+    name: ESLint (React)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: toetoeLab/frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+        working-directory: toetoeLab/frontend
+
+      - name: Run ESLint
+        run: npm run lint
+        working-directory: toetoeLab/frontend

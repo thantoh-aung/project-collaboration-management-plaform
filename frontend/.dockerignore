@@ -1,0 +1,35 @@
+# ── Version Control ───────────────────────────────────────────────────────────
+.git
+.gitignore
+.gitattributes
+.github
+
+# ── IDE & Editor ──────────────────────────────────────────────────────────────
+.idea
+.vscode
+
+# ── Environment & Secrets ─────────────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+
+# ── Build Output (copied from build stage) ────────────────────────────────────
+dist
+build
+
+# ── Node Modules ──────────────────────────────────────────────────────────────
+node_modules
+
+# ── Lint & Test ───────────────────────────────────────────────────────────────
+coverage
+eslint.config.js
+
+# ── Documentation & Meta ──────────────────────────────────────────────────────
+README.md
+*.md
+CHANGELOG*
+LICENSE*
+
+# ── Misc ──────────────────────────────────────────────────────────────────────
+*.log
+*.cache

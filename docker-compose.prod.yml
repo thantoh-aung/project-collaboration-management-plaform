@@ -1,0 +1,188 @@
+# =============================================================================
+# CollabTool — docker-compose.prod.yml (Production Overrides)
+# =============================================================================
+# This file EXTENDS docker-compose.yml with production-specific settings.
+# Run with:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# Design decisions:
+# - No source code volume mounts (image is self-contained)
+# - No ports exposed directly — Nginx is the ONLY public entry point
+# - Dedicated MySQL user (not root)
+# - Resource limits prevent runaway containers from starving the host
+# - All services have health checks with proper condition dependencies
+# =============================================================================
+
+services:
+
+  # ── Backend (Laravel PHP-FPM — Production) ────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.backend
+      target: runtime
+      # WHY build args for caching: Pass build metadata so image layer cache
+      # is properly invalidated only when source actually changes.
+      args:
+        BUILDKIT_INLINE_CACHE: "1"
+    container_name: collab_backend_prod
+    restart: unless-stopped
+
+    # WHY NO source volume mount in production: The image contains the fully
+    # built application. Mounting source would override it and break the
+    # cached vendor/ directory. Production images must be self-contained.
+    volumes:
+      # WHY named volume for storage/logs: Persist Laravel logs and uploaded
+      # files across container restarts without exposing host paths.
+      - backend_storage:/var/www/storage
+      # WHY NOT mounting .env.prod as a volume: env_file is cleaner. Mounting
+      # a file as a volume can cause issues with atomic file replacement (sed,
+      # vim) and creates host-path coupling. Use env_file instead.
+
+    env_file:
+      # WHY: .env.prod must NOT be committed. Use CI/CD secrets to write this
+      # file before deploying, or use Docker secrets for Swarm deployments.
+      - ./backend/.env.prod
+
+    environment:
+      APP_ENV:   production
+      APP_DEBUG: "false"
+      # WHY these here not in .env.prod: Makes it obvious in compose that
+      # these are definitely set to production values, regardless of .env.prod.
+
+    # WHY condition: service_healthy: Same reason as dev — ensures MySQL is
+    # fully ready before Laravel tries to connect and run migrations.
+    depends_on:
+      db:
+        condition: service_healthy
+
+    # WHY resource limits: A memory leak or runaway process can take down the
+    # entire host without limits. These are conservative defaults — tune based
+    # on your actual profiling data.
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+        reservations:
+          memory: 128M
+
+    healthcheck:
+      # WHY TCP check on 9000: PHP-FPM speaks FastCGI, not HTTP. We verify
+      # the TCP socket is accepting connections. A full FCGI health check
+      # requires cgi-fcgi which may not be in the image — TCP is sufficient
+      # to confirm the process is running and accepting work.
+      test: ["CMD-SHELL", "nc -z localhost 9000 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+    networks:
+      - collab-prod-network
+
+  # ── Nginx Reverse Proxy + Static Server ────────────────────────────────────
+  nginx:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.frontend
+    container_name: collab_nginx_prod
+    restart: unless-stopped
+
+    ports:
+      # WHY port 80 only: In production, HTTPS termination should be handled
+      # by your cloud load balancer (AWS ALB, Cloudflare, etc.) or a separate
+      # Certbot/Traefik container. The Nginx inside Docker only needs to speak
+      # HTTP internally. Never handle TLS inside the app container in production.
+      - "80:80"
+
+    volumes:
+      # WHY: The main nginx.conf is the application reverse proxy config.
+      # It passes PHP requests to the backend PHP-FPM container.
+      - ./docker/nginx.conf:/etc/nginx/nginx.conf:ro
+
+      # WHY ro (read-only): Nginx never writes to these. Read-only mounts
+      # prevent accidental modification and reduce the container's write scope.
+      - ./backend/public:/var/www/public:ro
+
+      # WHY shared named volume for build assets: The backend needs to read
+      # the Vite manifest (public/build/manifest.json) to generate asset URLs.
+      # The frontend image builds assets into this volume during image build.
+      - frontend_assets:/var/www/public/build:ro
+
+    # WHY condition: service_healthy: nginx shouldn't start serving traffic
+    # until the backend PHP-FPM is healthy and ready to process requests.
+    depends_on:
+      backend:
+        condition: service_healthy
+
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 128M
+        reservations:
+          memory: 32M
+
+    healthcheck:
+      test: ["CMD-SHELL", "wget --quiet --spider http://localhost/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+    networks:
+      - collab-prod-network
+
+  # ── Database (MySQL 8 — Production) ────────────────────────────────────────
+  db:
+    image: mysql:8.0
+    container_name: collab_db_prod
+    restart: unless-stopped
+
+    environment:
+      MYSQL_DATABASE:      ${MYSQL_DATABASE}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      # WHY dedicated user: Application MUST NOT connect as root. Root has
+      # unrestricted access to ALL databases and system tables. A compromised
+      # app credential with root access = total database takeover.
+      # The app connects as MYSQL_USER, which only has access to MYSQL_DATABASE.
+      MYSQL_USER:          ${MYSQL_USER}
+      MYSQL_PASSWORD:      ${MYSQL_PASSWORD}
+
+    volumes:
+      - dbdata_prod:/var/lib/mysql
+      # WHY custom MySQL config: Production tuning (buffer pool size, etc.)
+      # - ./docker/mysql/prod.cnf:/etc/mysql/conf.d/prod.cnf:ro
+
+    # WHY NO ports in production: The database is a private internal service.
+    # It must NEVER be reachable from outside the Docker network. Removing
+    # the ports: block ensures MySQL is only accessible to containers on
+    # collab-prod-network — not to the internet or the host.
+
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+        reservations:
+          memory: 256M
+
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "--password=${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+    networks:
+      - collab-prod-network
+
+networks:
+  collab-prod-network:
+    driver: bridge
+
+volumes:
+  dbdata_prod:
+  frontend_assets:
+  backend_storage:

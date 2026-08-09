@@ -1,0 +1,78 @@
+# =============================================================================
+# CollabTool — Frontend Dockerfile (Production-Grade)
+# =============================================================================
+# Multi-stage build:
+#   Stage 1 (build)   — Node.js compiles React/Vite assets, thrown away after
+#   Stage 2 (runtime) — Minimal Nginx Alpine serves only the compiled dist/
+# =============================================================================
+
+# ── Stage 1: Node Build ───────────────────────────────────────────────────────
+# WHY node:20-alpine: Alpine-based Node for a tiny build environment.
+# WHY pin to 20-alpine (not `latest`): Node 20 is the LTS line. `latest`
+# will silently jump to Node 22/24 and potentially break the build.
+FROM node:20-alpine AS build
+
+WORKDIR /app
+
+# WHY copy package files first: Docker layer caching. If package.json and
+# package-lock.json haven't changed, the expensive `npm ci` layer is reused.
+# Copying ALL source first would bust this cache on every source file change.
+COPY package.json package-lock.json ./
+
+# WHY `npm ci` over `npm install`:
+# - `npm ci` installs EXACTLY what's in package-lock.json (reproducible)
+# - `npm install` can update lock file and silently pick different versions
+# - `--prefer-offline` uses local cache first, speeds up repeated builds
+# WHY --omit=dev: We're building for production. Dev tools (eslint, react-devtools)
+# add ~200MB and serve no purpose in the build output.
+RUN npm ci --prefer-offline --omit=dev
+
+# Copy source after node_modules are installed (cache hit above)
+COPY . .
+
+# WHY `npm run build`: Vite compiles, tree-shakes, minifies, and fingerprints
+# assets. The result goes to /app/dist ready for Nginx to serve statically.
+RUN npm run build
+
+
+# ── Stage 2: Nginx Static Server ─────────────────────────────────────────────
+# WHY nginx:1.27-alpine: Smallest production-ready Nginx. Alpine base is ~7MB.
+# WHY NOT `nginx:latest`: Unpinned tags break reproducibility. Pin to a minor
+# version so you get patch-level security updates but no surprises.
+# For maximum reproducibility in production, pin with SHA digest:
+#   FROM nginx:1.27-alpine@sha256:<digest>
+FROM nginx:1.27-alpine AS runtime
+
+# Remove default Nginx config to avoid conflicts
+# WHY: nginx:alpine ships a `default.conf` that listens on port 80 for a
+# simple "Welcome to nginx" page. Our custom config replaces it entirely.
+RUN rm /etc/nginx/conf.d/default.conf
+
+# Copy our production-ready Nginx config for the SPA
+# This handles: SPA routing, gzip, caching headers, security headers
+COPY nginx.conf /etc/nginx/conf.d/app.conf
+
+# Copy ONLY the compiled static assets from the build stage.
+# WHY: The final image has no Node.js, no npm, no source code, no package.json.
+# It only contains Nginx + your ~1-3MB of HTML/JS/CSS. This is the correct
+# approach — smaller attack surface, faster pulls, faster cold starts.
+COPY --from=build /app/dist /usr/share/nginx/html
+
+# ── Security: Non-root ────────────────────────────────────────────────────────
+# WHY we leave the master process as root: Nginx master must run as root to
+# bind port 80 (ports < 1024 require CAP_NET_BIND_SERVICE or root on Linux).
+# Worker processes that actually serve traffic automatically drop to the
+# 'nginx' user as configured via `user nginx;` in nginx.conf.
+# This is the correct nginx security model — master=root, workers=unprivileged.
+
+# ── Health Check ──────────────────────────────────────────────────────────────
+# WHY wget not curl: nginx:alpine does not ship with curl. wget is built into
+# BusyBox which is part of Alpine. Using curl would require installing it,
+# adding an extra layer. wget --spider does a HEAD request — lightweight.
+# WHY --quiet: suppresses wget output; only the exit code matters for health.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD wget --quiet --spider http://localhost/index.html || exit 1
+
+EXPOSE 80
+
+CMD ["nginx", "-g", "daemon off;"]

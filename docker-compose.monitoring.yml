@@ -1,0 +1,210 @@
+# =============================================================================
+# CollabTool — docker-compose.monitoring.yml (Observability Stack)
+# =============================================================================
+# Run with:
+#   docker compose \
+#     -f docker-compose.yml \
+#     -f docker-compose.prod.yml \
+#     -f docker-compose.monitoring.yml \
+#     up -d
+#
+# Services:
+#   - Prometheus     — Metrics collection and storage
+#   - Grafana        — Dashboards and alerting
+#   - cAdvisor       — Container resource metrics (CPU, memory, network)
+#   - nginx-exporter — Nginx HTTP metrics for Prometheus
+#
+# Security considerations:
+#   - Prometheus and Grafana are NOT publicly exposed in this config.
+#     Access them via SSH tunnel or put them behind an authenticated proxy.
+#   - cAdvisor privileged mode is documented and minimized.
+#   - All images are version-pinned for reproducibility.
+# =============================================================================
+
+services:
+
+  # ── Prometheus — Metrics Collection ─────────────────────────────────────────
+  prometheus:
+    # WHY pin version: `prom/prometheus:latest` silently upgrades and can
+    # change storage format or flag names, breaking your config.
+    # Check https://github.com/prometheus/prometheus/releases for latest stable.
+    image: prom/prometheus:v2.53.3
+    container_name: collab_prometheus
+    restart: unless-stopped
+
+    # WHY these flags:
+    # --config.file: explicit path to our config (mounted below)
+    # --storage.tsdb.path: where metrics are written (mapped to named volume)
+    # --storage.tsdb.retention.time: keep 15 days of data (tune per disk size)
+    # --web.enable-lifecycle: enables POST /-/reload to hot-reload config
+    # WHY NOT --web.enable-admin-api: admin API allows data deletion. Only
+    # enable if you have authentication in front of Prometheus.
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=15d'
+      - '--storage.tsdb.retention.size=8GB'
+      - '--web.enable-lifecycle'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+
+    # WHY NOT expose port 9090 publicly:
+    # Prometheus has NO authentication by default. Anyone who can reach :9090
+    # can read ALL your metrics, delete data, and reload config.
+    # Access via SSH tunnel: ssh -L 9090:localhost:9090 yourserver
+    # OR put it behind an nginx auth_basic proxy.
+    # Uncomment ONLY if you have an authenticated proxy in front:
+    # ports:
+    #   - "127.0.0.1:9090:9090"   # Bind to loopback only — not 0.0.0.0
+
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+
+    networks:
+      - collab-monitoring
+
+  # ── Grafana — Dashboards & Visualisation ─────────────────────────────────────
+  grafana:
+    # WHY pin: Grafana has frequent major releases. Pinning prevents surprise
+    # dashboard/plugin incompatibilities after silent upgrades.
+    image: grafana/grafana:11.4.0
+    container_name: collab_grafana
+    restart: unless-stopped
+
+    environment:
+      GF_SECURITY_ADMIN_USER:     ${GF_SECURITY_ADMIN_USER}
+      GF_SECURITY_ADMIN_PASSWORD: ${GF_SECURITY_ADMIN_PASSWORD}
+      # WHY disable sign-up: You don't want random visitors creating accounts.
+      GF_USERS_ALLOW_SIGN_UP:     "false"
+      GF_PATHS_PROVISIONING:      /etc/grafana/provisioning
+      # WHY anonymous disabled: Never allow anonymous access on a monitoring
+      # dashboard that exposes infrastructure metrics.
+      GF_AUTH_ANONYMOUS_ENABLED:  "false"
+      # WHY serve_from_sub_path false: Only set to true if grafana is at /grafana
+      GF_SERVER_SERVE_FROM_SUB_PATH: "false"
+      # Cookie security — prevent cookie theft via XSS
+      GF_SESSION_COOKIE_SECURE:   "true"
+      GF_SESSION_COOKIE_SAMESITE: "lax"
+
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+
+    # WHY NOT expose 3000 publicly: Same reason as Prometheus. Grafana has
+    # authentication but you still don't want it internet-accessible.
+    # Access via SSH tunnel or authenticated reverse proxy.
+    # ports:
+    #   - "127.0.0.1:3000:3000"
+
+    depends_on:
+      - prometheus
+
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+
+    networks:
+      - collab-monitoring
+
+  # ── cAdvisor — Container Resource Metrics ────────────────────────────────────
+  cadvisor:
+    # WHY pin: cAdvisor `latest` changes frequently. The v0.49.x line is stable.
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    container_name: collab_cadvisor
+    restart: unless-stopped
+
+    # WHY privileged: cAdvisor needs access to Docker socket and cgroup info
+    # to measure container metrics. This cannot be avoided without a more
+    # complex setup (e.g., reading /proc directly with specific capabilities).
+    # Mitigation: The cAdvisor container is read-only and doesn't expose ports
+    # outside the monitoring network, limiting blast radius.
+    #
+    # WHY NOT `privileged: true` blindly: privileged gives ALL Linux
+    # capabilities. If you're security-hardening, you can try replacing
+    # privileged with specific capabilities:
+    #   cap_add: [SYS_ADMIN, NET_ADMIN]
+    # But this is complex and may not work on all kernels. Privileged is the
+    # pragmatic choice here. Ensure you trust the image source.
+    privileged: true
+
+    devices:
+      - /dev/kmsg:/dev/kmsg
+
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+      # WHY NOT expose cgroup v2 explicitly: modern kernels auto-detect
+
+    # WHY NOT expose port 8080 publicly: cAdvisor has no auth.
+    # Prometheus scrapes it internally via the monitoring network.
+    # ports:
+    #   - "127.0.0.1:8080:8080"
+
+    deploy:
+      resources:
+        limits:
+          cpus: "0.3"
+          memory: 256M
+
+    networks:
+      - collab-monitoring
+
+  # ── nginx-prometheus-exporter — Nginx HTTP Metrics ────────────────────────
+  nginx-exporter:
+    # WHY pin: Avoid silent breaking changes.
+    image: nginx/nginx-prometheus-exporter:1.3.0
+    container_name: collab_nginx_exporter
+    restart: unless-stopped
+
+    command:
+      # WHY use container name not IP: Docker DNS resolves service names.
+      # Using `nginx` here relies on the nginx container being on both the
+      # monitoring network and the prod network (configured below).
+      - '--nginx.scrape-uri=http://nginx/stub_status'
+
+    # WHY NOT expose 9113 publicly: This is an internal scrape endpoint.
+    # Prometheus scrapes it on the monitoring network. No external access needed.
+    # ports:
+    #   - "9113:9113"
+
+    depends_on:
+      - prometheus
+
+    deploy:
+      resources:
+        limits:
+          cpus: "0.1"
+          memory: 32M
+
+    networks:
+      # WHY two networks: The exporter must reach nginx (on prod network) to
+      # scrape /stub_status, AND must be reachable by Prometheus (on monitoring
+      # network). This is the correct multi-network pattern.
+      - collab-monitoring
+      - collab-prod-network
+
+networks:
+  collab-monitoring:
+    driver: bridge
+
+  # WHY external: true: The prod network is managed by docker-compose.prod.yml.
+  # We declare it here so services in this file can join it without recreating it.
+  # The name must match EXACTLY what docker-compose.prod.yml creates.
+  collab-prod-network:
+    external: true
+    name: toetoelab_collab-prod-network
+
+volumes:
+  prometheus_data:
+  grafana_data:

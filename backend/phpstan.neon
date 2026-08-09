@@ -1,0 +1,14 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    level: 5
+
+    paths:
+        - app
+
+    # Ignore errors from generated code or third-party packages
+    ignoreErrors: []
+
+    # Do not require docblocks on all methods (keep practical for Laravel)
+    checkGenericClassInNonGenericObjectType: false

@@ -1,0 +1,49 @@
+# ── Version Control ───────────────────────────────────────────────────────────
+.git
+.gitignore
+.gitattributes
+.github
+
+# ── IDE & Editor ──────────────────────────────────────────────────────────────
+.idea
+.vscode
+.editorconfig
+
+# ── Environment & Secrets ─────────────────────────────────────────────────────
+# WHY exclude ALL .env files from build context: Secrets must NEVER be baked
+# into the image. They are injected at runtime via env_file or environment vars.
+.env
+.env.*
+# Explicitly exclude even if the wildcard is somehow bypassed
+.env.prod
+.env.backup
+!.env.example
+
+# ── Node (not needed in PHP image) ───────────────────────────────────────────
+node_modules
+
+# ── Composer vendor (copied from build stage) ────────────────────────────────
+vendor
+
+# ── Documentation & Meta ──────────────────────────────────────────────────────
+README.md
+*.md
+CHANGELOG*
+LICENSE*
+
+# ── Tests (not shipped to production image) ───────────────────────────────────
+tests
+phpunit.xml
+phpstan.neon
+
+# ── Storage logs (runtime data, not build artefacts) ─────────────────────────
+storage/logs
+
+# ── Local Docker files ────────────────────────────────────────────────────────
+docker-compose*.yml
+Dockerfile*
+
+# ── Misc ──────────────────────────────────────────────────────────────────────
+.vite
+*.log
+*.cache

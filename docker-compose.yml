@@ -1,0 +1,159 @@
+# =============================================================================
+# CollabTool — docker-compose.yml (Development)
+# =============================================================================
+# This file is for LOCAL DEVELOPMENT ONLY.
+# For production, use: docker-compose -f docker-compose.yml -f docker-compose.prod.yml up
+#
+# Design decisions:
+# - Backend source is mounted as a volume for hot-reload
+# - Frontend runs as a Vite dev server (not built)
+# - MySQL port is exposed on 3307 (not 3306) to avoid conflicts with local MySQL
+# - All services are health-checked so dependent services wait for readiness
+# =============================================================================
+
+services:
+
+  # ── Backend (Laravel PHP-FPM) ───────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.backend
+      # WHY target: In development we want the full runtime stage.
+      # The `vendor` stage is just a build step — `runtime` is the runnable image.
+      target: runtime
+    container_name: collab_backend_dev
+    restart: unless-stopped
+
+    # WHY: In dev, override the CMD to install ALL deps (including dev packages
+    # like laravel/pail) then run php artisan serve.
+    # The Dockerfile uses --no-dev for the production image, but dev needs
+    # full deps. We install into the named vendor volume on first start.
+    command: >-
+      sh -c "
+        composer install --prefer-dist --no-interaction &&
+        php artisan serve --host=0.0.0.0 --port=8000
+      "
+
+    volumes:
+      # WHY mount source: Live code reload without rebuilding the image.
+      # Changes to PHP files are reflected immediately.
+      - ./backend:/var/www
+      # WHY named volume for vendor: If we mount the full backend directory,
+      # the host's (possibly empty) vendor/ would override the image's vendor/.
+      # An anonymous named volume "pins" the image's vendor/ over the bind mount.
+      - backend_vendor:/var/www/vendor
+
+    ports:
+      - "8000:8000"
+
+    env_file:
+      # WHY env_file: Keeps secrets out of docker-compose.yml itself.
+      # The compose file is committed; .env is NOT.
+      - .env
+
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "true"
+
+    # WHY condition: service_healthy: Without this, the backend container starts
+    # before MySQL is ready and Laravel's first DB connection fails with
+    # "Connection refused". Using `service_healthy` waits for the healthcheck
+    # to pass — not just for the container to start.
+    depends_on:
+      db:
+        condition: service_healthy
+
+    # In dev we override CMD to `php artisan serve` on port 8000.
+    # Override the Dockerfile HEALTHCHECK which checks port 9000 (PHP-FPM).
+    # Without this override the container shows "unhealthy" even though it works.
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8000 > /dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+    networks:
+      - collab-dev-network
+
+  # ── Frontend (Vite Dev Server) ──────────────────────────────────────────────
+  frontend:
+    # WHY raw node:20-alpine image (not Dockerfile): In dev, we don't need the
+    # full multi-stage build. We just want the Vite dev server running against
+    # the source code. The Dockerfile.frontend is only used for production builds.
+    image: node:20-alpine
+    container_name: collab_frontend_dev
+    restart: unless-stopped
+    working_dir: /app
+
+    volumes:
+      - ./frontend:/app
+      # WHY anonymous volume for node_modules: Same reason as backend_vendor.
+      # Without this, the host bind mount would hide the image's node_modules/
+      # (or an empty directory if not installed on the host).
+      - frontend_node_modules:/app/node_modules
+
+    # WHY npm ci not npm install: Reproducible installs. But in dev we accept
+    # npm install for faster iteration. For CI/CD always use npm ci.
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
+
+    environment:
+      # WHY VITE_API_URL as env var: Hardcoding URLs in compose is fragile.
+      # Reference the variable from the .env file.
+      VITE_APP_URL: ${APP_URL:-http://localhost:8000}
+
+    ports:
+      - "5173:5173"
+
+    networks:
+      - collab-dev-network
+
+  # ── Database (MySQL 8) ──────────────────────────────────────────────────────
+  db:
+    # WHY pin to 8.0 not `mysql:latest`: MySQL 9.x introduced breaking changes.
+    # Pinning to 8.0 gives security patches without surprise upgrades.
+    image: mysql:8.0
+    container_name: collab_db_dev
+    restart: unless-stopped
+
+    environment:
+      MYSQL_DATABASE:      ${MYSQL_DATABASE}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      # WHY create a dedicated user: NEVER connect your app as root.
+      # A dedicated user can only access its own database — blast radius
+      # of a SQL injection is limited to that schema only.
+      MYSQL_USER:          ${MYSQL_USER:-collab_user}
+      MYSQL_PASSWORD:      ${MYSQL_PASSWORD:-collab_pass}
+
+    ports:
+      # WHY 3307 not 3306: Avoids conflicts if you have a local MySQL running.
+      # This port is ONLY exposed in dev — in prod, remove the ports: block.
+      - "3307:3306"
+
+    volumes:
+      - db_data_dev:/var/lib/mysql
+      # WHY init scripts: Runs SQL/shell scripts on first startup to set up
+      # additional grants or configuration. Useful for seeding dev data.
+      # - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
+
+    # WHY healthcheck on db: MySQL takes 5-15s to initialise on cold start.
+    # Without a healthcheck, `depends_on: db` only waits for the container
+    # to START (not be READY). Backend will fail to connect without this.
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "--password=${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+    networks:
+      - collab-dev-network
+
+networks:
+  collab-dev-network:
+    driver: bridge
+
+volumes:
+  db_data_dev:
+  backend_vendor:
+  frontend_node_modules:

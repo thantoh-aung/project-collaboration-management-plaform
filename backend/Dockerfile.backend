@@ -1,0 +1,148 @@
+# =============================================================================
+# CollabTool — Backend Dockerfile (Production-Grade)
+# =============================================================================
+# Multi-stage build:
+#   Stage 1 (vendor)  — Composer installs PHP dependencies, no tools leak out
+#   Stage 2 (runtime) — Minimal PHP-FPM Alpine image, non-root, health-checked
+# =============================================================================
+
+# ── Stage 1: Composer Dependencies ───────────────────────────────────────────
+# WHY pinned version: `composer:latest` changes silently and can break builds.
+# Pin to a major.minor so security patches still arrive but no breaking changes.
+FROM composer:2.8 AS vendor
+
+WORKDIR /app
+
+# WHY copy lock files first: Docker layer cache. If composer.json/composer.lock
+# haven't changed, the expensive `composer install` layer is reused from cache.
+COPY composer.json composer.lock ./
+
+RUN composer install \
+    --no-dev \
+    --no-scripts \
+    --no-autoloader \
+    --prefer-dist \
+    --no-interaction \
+    --no-progress
+
+# Copy source so autoloader can be generated with full class map
+COPY . .
+
+# WHY --classmap-authoritative: generates a complete class map which speeds up
+# class resolution in production — no fallback to disk scanning at runtime.
+RUN composer dump-autoload \
+    --optimize \
+    --classmap-authoritative \
+    --no-dev
+
+
+# ── Stage 2: Production Runtime ───────────────────────────────────────────────
+# WHY php:8.2-fpm-alpine: Alpine = smallest base (~5MB). FPM = the right SAPI
+# for production Nginx+PHP-FPM architecture. Never use `php:8.2-apache` in
+# production — it bundles a full Apache server unnecessarily.
+FROM php:8.2-fpm-alpine AS runtime
+
+# WHY single RUN chain with cleanup: each RUN creates a Docker layer.
+# Build-time libraries are only needed to compile PHP extensions.
+# We delete them in the SAME layer so they never appear in the final image.
+# Failing to do this is the #1 cause of bloated PHP images.
+RUN apk add --no-cache \
+    # Runtime libraries (stay in the image)
+    curl \
+    bash \
+    libpng \
+    libxml2 \
+    oniguruma \
+    libzip \
+    icu-libs \
+    su-exec \
+    # Build-time only (deleted below)
+    libpng-dev \
+    libxml2-dev \
+    oniguruma-dev \
+    libzip-dev \
+    icu-dev \
+    build-base \
+    autoconf \
+    && docker-php-ext-install \
+        pdo_mysql \
+        mbstring \
+        exif \
+        pcntl \
+        bcmath \
+        gd \
+        zip \
+        intl \
+    # WHY delete dev headers: these are only needed at compile time.
+    # Leaving them in adds ~50MB to the image with zero runtime benefit.
+    && apk del \
+        build-base \
+        autoconf \
+        libpng-dev \
+        libxml2-dev \
+        oniguruma-dev \
+        libzip-dev \
+        icu-dev \
+    && rm -rf /var/cache/apk/*
+
+# PHP-FPM performance tuning
+# WHY: The default php-fpm.conf is tuned for development. In production you
+# want to pre-fork workers and tune pool settings for your container's resources.
+COPY docker/php-fpm.conf /usr/local/etc/php-fpm.d/zz-docker.conf
+COPY docker/php.ini /usr/local/etc/php/conf.d/app.ini
+
+WORKDIR /var/www
+
+# Copy application source files
+# WHY: We EXCLUDE vendor (handled in next step) and node_modules via
+# .dockerignore — copying those from host would be slow and non-reproducible.
+COPY . .
+
+# Bring in the pre-built vendor directory and composer binary from Stage 1.
+# WHY copy composer binary: avoids downloading Composer again in the runtime
+# stage (previously you downloaded Composer via curl in Stage 2 — that is
+# a reproducibility and security risk). The binary is already in the build stage.
+COPY --from=vendor /app/vendor ./vendor
+COPY --from=vendor /usr/bin/composer /usr/bin/composer
+
+# Copy and arm the entrypoint script
+# WHY chmod in same layer: avoids a separate RUN chmod layer
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+
+# Pre-create runtime directories with correct ownership.
+# WHY do this at build time: if we rely solely on the entrypoint script to
+# create these, any volume mount race condition can cause startup failures.
+# Doing it at build time is the belt-and-suspenders approach.
+RUN mkdir -p \
+        storage/framework/sessions \
+        storage/framework/views \
+        storage/framework/cache/data \
+        bootstrap/cache \
+    && chown -R www-data:www-data \
+        storage \
+        bootstrap/cache \
+    && chmod -R 755 storage bootstrap/cache
+
+# ── Security: do NOT set USER www-data here ───────────────────────────────────
+# WHY: The entrypoint script calls `chown` (requires root) and then uses
+# `su-exec` to drop to www-data before exec-ing php-fpm. If we set
+# `USER www-data` in the Dockerfile, the entrypoint's `chown` would fail
+# because www-data cannot chown files owned by root.
+# The entrypoint handles privilege dropping securely — this is the correct
+# su-exec pattern.
+
+# ── Health Check ──────────────────────────────────────────────────────────────
+# WHY nc (netcat): PHP-FPM speaks FastCGI (a binary protocol), not HTTP.
+# curl/wget always fail against port 9000. nc just checks if the TCP socket
+# is accepting connections — the simplest and most reliable check.
+# nc is part of busybox which is always present in Alpine images.
+# In dev mode (php artisan serve on 8000) this check is on the wrong port,
+# but the compose health check overrides it via the compose `healthcheck:` block.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD nc -z 127.0.0.1 9000 || exit 1
+
+EXPOSE 9000
+
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
+CMD ["php-fpm"]
