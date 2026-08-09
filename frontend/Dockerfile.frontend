@@ -25,7 +25,7 @@ COPY package.json package-lock.json ./
 # - `--prefer-offline` uses local cache first, speeds up repeated builds
 # WHY --omit=dev: We're building for production. Dev tools (eslint, react-devtools)
 # add ~200MB and serve no purpose in the build output.
-RUN npm ci --prefer-offline --omit=dev
+RUN npm ci --prefer-offline
 
 # Copy source after node_modules are installed (cache hit above)
 COPY . .

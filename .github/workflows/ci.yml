@@ -1,107 +1,423 @@
-name: CI — Lint, Analyse & Test
+# =============================================================================
+# CollabTool — CI Pipeline
+# =============================================================================
+# Triggers: every push and pull request against main.
+#
+# Jobs (run in parallel unless noted):
+#   backend-tests  — PHP deps, migrate (SQLite), PHPUnit
+#   backend-static — PHP deps, PHPStan level 5 static analysis
+#   frontend       — npm ci, ESLint, Vite production build
+#   docker-build   — validate backend & frontend Dockerfiles actually build
+#   docker-push    — build & push both images to Amazon ECR (push to main only)
+#
+# What is NOT done here:
+#   - No deployment (Phase 5+)
+# =============================================================================
+
+name: CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
   pull_request:
-    branches: [main, develop]
+    branches: [main]
+
+# Restrict to the minimum permissions needed (principle of least privilege).
+# Individual jobs that need extra permissions override this.
+permissions:
+  contents: read
+
+# Cancel any in-progress CI run for the same branch/PR when a new commit arrives.
+# Saves runner minutes without any downside.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# ---------------------------------------------------------------------------
+# Shared env: working-directory values reused across jobs
+# ---------------------------------------------------------------------------
+env:
+  BACKEND_DIR: backend
+  FRONTEND_DIR: frontend
 
 jobs:
-  # ── Job 1: PHPStan Static Analysis ────────────────────────────────────────
-  phpstan:
-    name: PHPStan (level 5)
-    runs-on: ubuntu-latest
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Job 1 — Backend: PHPUnit test suite
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Uses SQLite :memory: — no MySQL service container needed.
+  # phpunit.xml already sets DB_CONNECTION=sqlite and DB_DATABASE=:memory:
+  # so we don't need to pass those as env vars here (they are defaults).
+  backend-tests:
+    name: Backend Tests (PHPUnit)
+    runs-on: ubuntu-22.04
 
     steps:
-      - name: Checkout code
+      - name: Checkout repository
         uses: actions/checkout@v4
 
+      # shivammathur/setup-php installs PHP with the exact extensions we need.
+      # Extensions mirror what Dockerfile.backend compiles:
+      #   pdo_mysql  — Eloquent MySQL driver (needed even for SQLite tests because
+      #                the service provider registers it at boot time)
+      #   sqlite3    — test database driver
+      #   mbstring   — required by Laravel core
+      #   bcmath     — required by Spatie Permission and numeric helpers
+      #   zip        — Composer archive extraction
+      #   intl       — required by owen-it/laravel-auditing
+      #   gd         — image manipulation (loaded by app service providers)
+      #   pcntl      — process control (loaded at boot; absence causes notice)
       - name: Set up PHP 8.2
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
-          extensions: pdo_mysql, mbstring, bcmath, zip, intl
+          extensions: pdo_mysql, sqlite3, mbstring, bcmath, zip, intl, gd, pcntl, exif
           coverage: none
+          # ini-values below match phpunit.xml and Dockerfile php.ini intent
+          ini-values: memory_limit=256M
 
-      - name: Cache Composer packages
+      # Restore vendor/ from cache keyed on composer.lock.
+      # Only bust cache when lock file changes (not on every push).
+      - name: Cache Composer dependencies
+        id: composer-cache
         uses: actions/cache@v4
         with:
-          path: toetoeLab/backend/vendor
-          key: php-${{ runner.os }}-${{ hashFiles('toetoeLab/backend/composer.lock') }}
-          restore-keys: php-${{ runner.os }}-
+          path: ${{ env.BACKEND_DIR }}/vendor
+          key: composer-${{ runner.os }}-${{ hashFiles('backend/composer.lock') }}
+          restore-keys: |
+            composer-${{ runner.os }}-
 
-      - name: Install dependencies
-        run: composer install --prefer-dist --no-interaction --no-progress
-        working-directory: toetoeLab/backend
+      # Install ALL deps including dev (PHPStan, PHPUnit, Pint, Faker, etc.)
+      # --no-scripts: skip post-autoload-dump (artisan package:discover) during install;
+      #               we run it properly after key generation below.
+      # --no-interaction: never prompt for input in CI.
+      # --prefer-dist: download zip archives, faster than cloning.
+      - name: Install Composer dependencies
+        if: steps.composer-cache.outputs.cache-hit != 'true'
+        run: |
+          composer install \
+            --prefer-dist \
+            --no-interaction \
+            --no-progress \
+            --no-scripts
+        working-directory: ${{ env.BACKEND_DIR }}
 
-      - name: Run PHPStan
-        run: ./vendor/bin/phpstan analyse --error-format=github --no-progress
-        working-directory: toetoeLab/backend
+      # Even on cache hit the autoloader must be present.
+      # composer install above may be skipped on cache hit so run dump-autoload
+      # unconditionally to ensure the classmap is current.
+      - name: Dump autoloader
+        run: composer dump-autoload --no-interaction
+        working-directory: ${{ env.BACKEND_DIR }}
 
-  # ── Job 2: PHP Unit Tests ─────────────────────────────────────────────────
-  tests:
-    name: PHPUnit Tests
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up PHP 8.2
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.2'
-          extensions: pdo_mysql, mbstring, bcmath, zip, intl, sqlite3
-          coverage: none
-
-      - name: Cache Composer packages
-        uses: actions/cache@v4
-        with:
-          path: toetoeLab/backend/vendor
-          key: php-${{ runner.os }}-${{ hashFiles('toetoeLab/backend/composer.lock') }}
-          restore-keys: php-${{ runner.os }}-
-
-      - name: Install dependencies
-        run: composer install --prefer-dist --no-interaction --no-progress
-        working-directory: toetoeLab/backend
-
-      - name: Copy .env for testing
-        run: cp .env.example .env && php artisan key:generate
-        working-directory: toetoeLab/backend
+      # Prepare a minimal .env for the test run.
+      # phpunit.xml already overrides DB_CONNECTION and DB_DATABASE with SQLite.
+      # We only need APP_KEY to be set; artisan key:generate reads .env to write it.
+      - name: Prepare .env for testing
+        run: |
+          cp .env.example .env
+          # Override values that differ from the example defaults for CI:
+          sed -i 's|^DB_HOST=.*|DB_HOST=127.0.0.1|' .env
+          sed -i 's|^DB_CONNECTION=.*|DB_CONNECTION=sqlite|' .env
+          echo "DB_DATABASE=:memory:" >> .env
+          php artisan key:generate --ansi
+        working-directory: ${{ env.BACKEND_DIR }}
         env:
           APP_ENV: testing
-          DB_CONNECTION: sqlite
-          DB_DATABASE: ':memory:'
 
+      # Run package:discover so service providers register correctly.
+      # This step is what the --no-scripts flag skipped earlier.
+      - name: Discover packages
+        run: php artisan package:discover --ansi
+        working-directory: ${{ env.BACKEND_DIR }}
+        env:
+          APP_ENV: testing
+
+      # phpunit.xml configures:
+      #   DB_CONNECTION=sqlite
+      #   DB_DATABASE=:memory:
+      #   CACHE_STORE=array
+      #   SESSION_DRIVER=array
+      #   MAIL_MAILER=array
+      #   QUEUE_CONNECTION=sync
+      #   BCRYPT_ROUNDS=4 (faster in CI)
+      # RefreshDatabase tests migrate automatically against SQLite :memory:
       - name: Run PHPUnit test suite
-        run: php artisan test --stop-on-failure
-        working-directory: toetoeLab/backend
+        run: php artisan test --stop-on-failure --ansi
+        working-directory: ${{ env.BACKEND_DIR }}
         env:
           APP_ENV: testing
-          APP_KEY: ${{ secrets.APP_KEY }}
-          DB_CONNECTION: sqlite
-          DB_DATABASE: ':memory:'
 
-  # ── Job 3: ESLint Frontend ────────────────────────────────────────────────
-  eslint:
-    name: ESLint (React)
-    runs-on: ubuntu-latest
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Job 2 — Backend: PHPStan static analysis
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Runs independently of tests so both jobs produce output simultaneously.
+  # Level 5 as configured in phpstan.neon (via larastan/larastan).
+  backend-static:
+    name: Backend Static Analysis (PHPStan)
+    runs-on: ubuntu-22.04
 
     steps:
-      - name: Checkout code
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Node 20
+      - name: Set up PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql, sqlite3, mbstring, bcmath, zip, intl, gd, pcntl, exif
+          coverage: none
+          ini-values: memory_limit=512M
+
+      - name: Cache Composer dependencies
+        id: composer-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.BACKEND_DIR }}/vendor
+          key: composer-${{ runner.os }}-${{ hashFiles('backend/composer.lock') }}
+          restore-keys: |
+            composer-${{ runner.os }}-
+
+      - name: Install Composer dependencies
+        if: steps.composer-cache.outputs.cache-hit != 'true'
+        run: |
+          composer install \
+            --prefer-dist \
+            --no-interaction \
+            --no-progress \
+            --no-scripts
+        working-directory: ${{ env.BACKEND_DIR }}
+
+      - name: Dump autoloader
+        run: composer dump-autoload --no-interaction
+        working-directory: ${{ env.BACKEND_DIR }}
+
+      # PHPStan needs an .env so Laravel can boot its service providers
+      # (Larastan boots the Laravel app to introspect Eloquent models, facades, etc.)
+      - name: Prepare .env for PHPStan
+        run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+        working-directory: ${{ env.BACKEND_DIR }}
+        env:
+          APP_ENV: testing
+
+      # --error-format=github: annotates failing lines directly in the PR diff.
+      # --no-progress: cleaner CI log output.
+      # phpstan.neon defines: paths=[app], level=5
+      - name: Run PHPStan analysis
+        run: ./vendor/bin/phpstan analyse --error-format=github --no-progress
+        working-directory: ${{ env.BACKEND_DIR }}
+        env:
+          APP_ENV: testing
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Job 3 — Frontend: lint + production build
+  # ═══════════════════════════════════════════════════════════════════════════
+  frontend:
+    name: Frontend (ESLint + Vite Build)
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # actions/setup-node with cache: 'npm' and cache-dependency-path
+      # caches ~/.npm keyed on package-lock.json hash.
+      # This makes repeated npm ci runs much faster.
+      - name: Set up Node.js 20
         uses: actions/setup-node@v4
         with:
           node-version: '20'
           cache: 'npm'
-          cache-dependency-path: toetoeLab/frontend/package-lock.json
+          cache-dependency-path: frontend/package-lock.json
 
-      - name: Install dependencies
+      # npm ci: installs exactly what is in package-lock.json.
+      # Equivalent to what the Dockerfile.frontend Stage 1 does.
+      # We install ALL deps (including devDependencies) because ESLint
+      # is a devDependency — --omit=dev would break linting.
+      - name: Install npm dependencies
         run: npm ci
-        working-directory: toetoeLab/frontend
+        working-directory: ${{ env.FRONTEND_DIR }}
 
+      # eslint.config.js targets src/**/*.{js,jsx}, max-warnings 0 (zero tolerance).
+      # Any ESLint warning or error fails the job — no || true allowed.
       - name: Run ESLint
         run: npm run lint
-        working-directory: toetoeLab/frontend
+        working-directory: ${{ env.FRONTEND_DIR }}
+
+      # Vite production build.
+      # laravel-vite-plugin outputs to public/build/ (configured in vite.config.js).
+      # This validates that:
+      #   - all imports resolve
+      #   - JSX compilation works
+      #   - Tailwind CSS 4 processes without errors
+      #   - no circular dependency or missing module errors
+      # The build output is NOT deployed — this job only validates the build.
+      - name: Build production assets (Vite)
+        run: npm run build
+        working-directory: ${{ env.FRONTEND_DIR }}
+        env:
+          # Vite's laravel plugin reads APP_URL to configure the manifest.
+          # Set to a dummy value for the build — no real server is needed.
+          VITE_APP_URL: http://localhost:8000
+          VITE_APP_NAME: CollabTool
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Job 4 — Docker build validation
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Builds both Docker images to verify:
+  #   - Dockerfiles are syntactically valid
+  #   - All COPY sources exist in the build context
+  #   - apk/docker-php-ext-install/composer install succeed inside the image
+  #   - Multi-stage build layers complete without error
+  #
+  # Images are NOT pushed anywhere — build only.
+  # We use --load (not --push) to keep images locally; no registry credentials needed.
+  docker-build:
+    name: Docker Build Validation
+    runs-on: ubuntu-22.04
+    # Only run Docker build after both backend and frontend checks pass.
+    # This avoids wasting compute on image builds when tests or linting already fail.
+    needs: [backend-tests, frontend]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Enable Docker Buildx for multi-platform support and advanced caching.
+      # The docker/setup-buildx-action sets up a buildx builder instance
+      # that supports --cache-from / --cache-to (GitHub Actions cache).
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # ── Backend image ──────────────────────────────────────────────────────
+      # Build context: ./backend (matches docker-compose.yml context: ./backend)
+      # Dockerfile:    backend/Dockerfile.backend
+      # Target stage:  runtime (the production-ready PHP-FPM stage)
+      #
+      # Cache strategy: type=gha caches layers to GitHub Actions cache.
+      # cache-from: pull layers from cache on the same branch.
+      # cache-to:   push new layers to cache for future runs.
+      # mode=max:   cache all stages including intermediate ones (vendor stage).
+      - name: Build backend Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile.backend
+          target: runtime
+          push: false
+          load: true
+          tags: collabtool-backend:ci-${{ github.sha }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,scope=backend,mode=max
+
+      # ── Frontend image ─────────────────────────────────────────────────────
+      # Build context: ./frontend (matches Dockerfile.frontend COPY sources)
+      # Dockerfile:    frontend/Dockerfile.frontend
+      # Both stages must complete: node build stage + nginx runtime stage.
+      - name: Build frontend Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          file: ./frontend/Dockerfile.frontend
+          push: false
+          load: true
+          tags: collabtool-frontend:ci-${{ github.sha }}
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,scope=frontend,mode=max
+          build-args: |
+            VITE_APP_URL=http://localhost:8000
+            VITE_APP_NAME=CollabTool
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Job 5 — Docker build & push to Amazon ECR
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Only runs on push to main (never on pull requests).
+  # Requires: contents: read (checkout) + id-token: write (OIDC federation).
+  #
+  # Pushes both images to ECR:
+  #   - collabtool/backend : <commit-sha> + latest
+  #   - collabtool/frontend: <commit-sha> + latest
+  docker-push:
+    name: Docker Push to ECR
+    runs-on: ubuntu-22.04
+    needs: [backend-tests, frontend, docker-build]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+
+    # OIDC trust requires id-token: write; contents: read for checkout.
+    permissions:
+      contents: read
+      id-token: write
+
+    env:
+      AWS_REGION: ap-southeast-1
+      ECR_REPOSITORY_BACKEND: collabtool/backend
+      ECR_REPOSITORY_FRONTEND: collabtool/frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # ── Authenticate to AWS via OIDC (no access keys) ────────────────────────
+      # aws-actions/configure-aws-credentials v4+ supports OIDC federation
+      # with an IAM role ARN. No AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY
+      # are needed — GitHub OIDC token is exchanged for a short-lived STS
+      # session token.
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::825555019326:role/GitHubActions-CollabTool-ECR
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: ecr-login
+        uses: aws-actions/amazon-ecr-login@v2
+
+      # ── Backend image ───────────────────────────────────────────────────────
+      - name: Extract metadata for backend image
+        id: meta-backend
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.ecr-login.outputs.registry }}/${{ env.ECR_REPOSITORY_BACKEND }}
+          tags: |
+            type=sha,format=long
+            type=raw,value=latest
+
+      - name: Build and push backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile.backend
+          target: runtime
+          push: true
+          tags: ${{ steps.meta-backend.outputs.tags }}
+          labels: ${{ steps.meta-backend.outputs.labels }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,scope=backend,mode=max
+
+      # ── Frontend image ──────────────────────────────────────────────────────
+      - name: Extract metadata for frontend image
+        id: meta-frontend
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.ecr-login.outputs.registry }}/${{ env.ECR_REPOSITORY_FRONTEND }}
+          tags: |
+            type=sha,format=long
+            type=raw,value=latest
+
+      - name: Build and push frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          file: ./frontend/Dockerfile.frontend
+          push: true
+          tags: ${{ steps.meta-frontend.outputs.tags }}
+          labels: ${{ steps.meta-frontend.outputs.labels }}
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,scope=frontend,mode=max
+          build-args: |
+            VITE_APP_URL=http://localhost:8000
+            VITE_APP_NAME=CollabTool
