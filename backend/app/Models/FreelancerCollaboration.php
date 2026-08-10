@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property \Illuminate\Support\Carbon|null $last_message_at
  * @property \Illuminate\Support\Carbon $created_at
  * @property \Illuminate\Support\Carbon $updated_at
- * @property \App\Models\User|null $other_user  Set dynamically by controllers
+ * @property array<string, mixed>|null $other_user  Set dynamically by controllers
  * @property int|null $unread_count  Set dynamically by controllers
  * @property-read \App\Models\User|null $userOne
  * @property-read \App\Models\User|null $userTwo

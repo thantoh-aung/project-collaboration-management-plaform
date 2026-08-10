@@ -31,6 +31,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $total_projects
  * @property string|null $avg_rating
  * @property int $workspaces_count  Dynamically calculated (not a DB column)
+ * @property string|null $title  Deprecated — use professionalRole->name. Kept for backward compat.
+ * @property array|null $skills  Deprecated — use the skills() relationship. Kept for backward compat.
  * @property \Illuminate\Support\Carbon $created_at
  * @property \Illuminate\Support\Carbon $updated_at
  * @property-read string $avatar_url

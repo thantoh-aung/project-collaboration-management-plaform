@@ -351,7 +351,7 @@ class TaskController extends Controller
         
         // Convert time estimate from hours to minutes if provided
         if (isset($data['time_estimate'])) {
-            $task->time_estimate = $data['time_estimate'] * 60; // Convert to minutes
+            $task->time_estimate = (string) ($data['time_estimate'] * 60); // Convert to minutes
         }
 
         if (!array_key_exists('billable', $data)) {
