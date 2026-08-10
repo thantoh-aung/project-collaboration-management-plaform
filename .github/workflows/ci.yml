@@ -393,6 +393,7 @@ jobs:
           file: ./backend/Dockerfile.backend
           target: runtime
           push: true
+          provenance: false
           tags: ${{ steps.meta-backend.outputs.tags }}
           labels: ${{ steps.meta-backend.outputs.labels }}
           cache-from: type=gha,scope=backend
@@ -414,6 +415,7 @@ jobs:
           context: ./frontend
           file: ./frontend/Dockerfile.frontend
           push: true
+          provenance: false
           tags: ${{ steps.meta-frontend.outputs.tags }}
           labels: ${{ steps.meta-frontend.outputs.labels }}
           cache-from: type=gha,scope=frontend
