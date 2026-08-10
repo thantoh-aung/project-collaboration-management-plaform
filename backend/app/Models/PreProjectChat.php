@@ -7,6 +7,22 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property int $id
+ * @property int $client_id
+ * @property int $freelancer_id
+ * @property string $status
+ * @property int|null $workspace_id
+ * @property \Illuminate\Support\Carbon|null $last_message_at
+ * @property \Illuminate\Support\Carbon $created_at
+ * @property \Illuminate\Support\Carbon $updated_at
+ * @property-read \App\Models\User|null $client
+ * @property-read \App\Models\User|null $freelancer
+ * @property-read \App\Models\Workspace|null $workspace
+ * @property-read \Illuminate\Database\Eloquent\Collection<int,\App\Models\PreProjectMessage> $messages
+ * @property-read \Illuminate\Database\Eloquent\Collection<int,\App\Models\ProjectRequest> $projectRequests
+ * @property-read \Illuminate\Database\Eloquent\Collection<int,\App\Models\ChatDeletion> $deletions
+ */
 class PreProjectChat extends Model
 {
     use HasFactory;
@@ -56,9 +72,13 @@ class PreProjectChat extends Model
     public function getOtherParticipant(User $user): ?User
     {
         if ($this->client_id === $user->id) {
-            return $this->freelancer;
+            /** @var \App\Models\User|null $other */
+            $other = $this->freelancer;
+            return $other;
         }
-        return $this->client;
+        /** @var \App\Models\User|null $other */
+        $other = $this->client;
+        return $other;
     }
 
     /**

@@ -3,7 +3,6 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
@@ -14,8 +13,7 @@ return new class extends Migration
     {
         Schema::table('projects', function (Blueprint $table) {
             // Check if columns exist before adding them
-            $columns = DB::select("SHOW COLUMNS FROM projects");
-            $columnNames = array_column($columns, 'Field');
+            $columnNames = Schema::getColumnListing('projects');
             
             // This migration is now redundant since columns are handled by other migrations
             // Just mark it as complete

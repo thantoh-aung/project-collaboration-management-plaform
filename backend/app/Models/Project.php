@@ -11,7 +11,35 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use OwenIt\Auditing\Contracts\Auditable;
 use OwenIt\Auditing\Auditable as AuditableTrait;
 
+/**
+ * @property int $id
+ * @property string $name
+ * @property string|null $description
+ * @property int $workspace_id
+ * @property int|null $created_by
+ * @property int|null $client_id
+ * @property int|null $client_company_id
+ * @property \Illuminate\Support\Carbon|null $start_date
+ * @property \Illuminate\Support\Carbon|null $due_date
+ * @property string|null $budget
+ * @property string|null $status
+ * @property string|null $priority
+ * @property int|null $progress
+ * @property string|null $default_pricing_type
+ * @property string|null $rate
+ * @property \Illuminate\Support\Carbon $created_at
+ * @property \Illuminate\Support\Carbon $updated_at
+ * @property-read \App\Models\Workspace $workspace
+ * @property-read \App\Models\ClientCompany|null $clientCompany
+ * @property-read \Illuminate\Database\Eloquent\Collection<int,\App\Models\User> $teamMembers
+ * @property-read \Illuminate\Database\Eloquent\Collection<int,\App\Models\User> $members
+ * @property-read \Illuminate\Database\Eloquent\Collection<int,\App\Models\User> $clients
+ * @property-read \App\Models\User|null $owner
+ * @property-read \Illuminate\Database\Eloquent\Collection<int,\App\Models\TaskGroup> $taskGroups
+ * @property-read \Illuminate\Database\Eloquent\Collection<int,\App\Models\Task> $tasks
+ */
 class Project extends Model implements Auditable
+
 {
     use HasFactory, /*Archivable,*/ AuditableTrait;
 
@@ -113,6 +141,25 @@ class Project extends Model implements Auditable
     public function members(): BelongsToMany
     {
         return $this->teamMembers();
+    }
+
+    /**
+     * Get the clients on this project (team members with role = 'client').
+     */
+    public function clients(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'project_user_access')
+            ->withTimestamps()
+            ->withPivot('role')
+            ->wherePivot('role', 'client');
+    }
+
+    /**
+     * Get the user that created (owns) this project.
+     */
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
     }
 
     /**

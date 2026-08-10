@@ -5,9 +5,9 @@ namespace App\Services;
 class PermissionService
 {
     /**
-     * Get all permissions grouped by resource.
+     * Get all permissions as a flat list.
      *
-     * @return array<string, array<string>>
+     * @return list<string>
      */
     public static function getAllPermissions(): array
     {
@@ -86,7 +86,7 @@ class PermissionService
      * Get permissions for Admin role.
      * Full access to everything.
      *
-     * @return array<string>
+     * @return list<string>
      */
     protected static function getAdminPermissions(): array
     {

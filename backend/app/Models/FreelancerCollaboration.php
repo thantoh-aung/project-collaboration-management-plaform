@@ -7,6 +7,20 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property int $id
+ * @property int $user_one_id
+ * @property int $user_two_id
+ * @property string $status
+ * @property \Illuminate\Support\Carbon|null $last_message_at
+ * @property \Illuminate\Support\Carbon $created_at
+ * @property \Illuminate\Support\Carbon $updated_at
+ * @property \App\Models\User|null $other_user  Set dynamically by controllers
+ * @property int|null $unread_count  Set dynamically by controllers
+ * @property-read \App\Models\User|null $userOne
+ * @property-read \App\Models\User|null $userTwo
+ * @property-read \Illuminate\Database\Eloquent\Collection<int,\App\Models\CollaborationMessage> $messages
+ */
 class FreelancerCollaboration extends Model
 {
     use HasFactory;
@@ -40,10 +54,14 @@ class FreelancerCollaboration extends Model
     public function getOtherParticipant(User $user): ?User
     {
         if ($this->user_one_id === $user->id) {
-            return $this->userTwo;
+            /** @var \App\Models\User|null $other */
+            $other = $this->userTwo;
+            return $other;
         }
         if ($this->user_two_id === $user->id) {
-            return $this->userOne;
+            /** @var \App\Models\User|null $other */
+            $other = $this->userOne;
+            return $other;
         }
         return null;
     }

@@ -12,6 +12,31 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Auth\Passwords\CanResetPassword;
 use Spatie\Permission\Traits\HasRoles;
 
+/**
+ * @property int $id
+ * @property string $name
+ * @property string $email
+ * @property string|null $role
+ * @property string|null $job_title
+ * @property string|null $avatar
+ * @property string|null $phone
+ * @property string|null $rate
+ * @property string|null $google_id
+ * @property bool $pending_workspace
+ * @property string $usage_type
+ * @property bool $onboarding_completed
+ * @property int|null $current_workspace_id  Stored in session (not a DB column)
+ * @property \Illuminate\Support\Carbon|null $email_verified_at
+ * @property \Illuminate\Support\Carbon $created_at
+ * @property \Illuminate\Support\Carbon $updated_at
+ * @property-read string $avatar_url  Computed by getAvatarUrlAttribute
+ * @property-read \Illuminate\Database\Eloquent\Collection<int,\App\Models\Workspace> $workspaces
+ * @property-read \Illuminate\Database\Eloquent\Collection<int,\App\Models\WorkspaceUser> $workspaceUsers
+ * @property-read \Illuminate\Database\Eloquent\Collection<int,\App\Models\Workspace> $ownedWorkspaces
+ * @property-read \Illuminate\Database\Eloquent\Collection<int,\App\Models\Project> $projects
+ * @property-read \App\Models\FreelancerProfile|null $freelancerProfile
+ * @property-read \App\Models\ClientProfile|null $clientProfile
+ */
 class User extends Authenticatable
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
@@ -50,7 +75,7 @@ class User extends Authenticatable
     /**
      * The accessors to append to the model's array form.
      *
-     * @var array
+     * @var list<string>
      */
     protected $appends = [
         'avatar_url',
@@ -104,7 +129,12 @@ class User extends Authenticatable
      */
     public function currentWorkspace(): ?Workspace
     {
-        return $this->workspaces()->first();
+        $workspaceId = session('current_workspace_id');
+        if ($workspaceId) {
+            return Workspace::find($workspaceId);
+        }
+        $workspaceUser = $this->workspaceUsers()->first();
+        return $workspaceUser ? Workspace::find($workspaceUser->workspace_id) : null;
     }
 
     /**

@@ -8,6 +8,25 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property int $id
+ * @property string $name
+ * @property string $slug
+ * @property string|null $description
+ * @property string|null $logo
+ * @property string|null $color
+ * @property int $owner_id
+ * @property int|null $project_id
+ * @property bool $is_active
+ * @property array|null $settings
+ * @property \Illuminate\Support\Carbon $created_at
+ * @property \Illuminate\Support\Carbon $updated_at
+ * @property-read \App\Models\User $owner
+ * @property-read \Illuminate\Database\Eloquent\Collection<int,\App\Models\User> $users
+ * @property-read \Illuminate\Database\Eloquent\Collection<int,\App\Models\WorkspaceUser> $workspaceUsers
+ * @property-read \Illuminate\Database\Eloquent\Collection<int,\App\Models\Project> $projects
+ * @property-read \Illuminate\Database\Eloquent\Collection<int,\App\Models\WorkspaceInvitation> $invitations
+ */
 class Workspace extends Model
 {
     use HasFactory;
@@ -153,6 +172,18 @@ class Workspace extends Model
     }
 
     
+    /**
+     * Generate a unique join code for workspace invitations.
+     */
+    public static function generateJoinCode(): string
+    {
+        do {
+            $code = strtoupper(substr(md5(uniqid((string) mt_rand(), true)), 0, 8));
+        } while (self::where('settings->join_code', $code)->exists());
+
+        return $code;
+    }
+
     /**
      * Generate a unique slug.
      */

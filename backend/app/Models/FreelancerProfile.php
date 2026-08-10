@@ -8,6 +8,38 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property int $id
+ * @property int $user_id
+ * @property string|null $slug
+ * @property string|null $avatar
+ * @property int|null $professional_role_id
+ * @property string|null $bio
+ * @property array|null $portfolio_links
+ * @property string|null $github_link
+ * @property string|null $linkedin_link
+ * @property string|null $website_link
+ * @property string|null $rate_min
+ * @property string|null $rate_max
+ * @property string $rate_currency
+ * @property string $availability
+ * @property string|null $country
+ * @property string|null $timezone
+ * @property string|null $cv_path
+ * @property string $status
+ * @property bool $featured
+ * @property int $total_projects
+ * @property string|null $avg_rating
+ * @property int $workspaces_count  Dynamically calculated (not a DB column)
+ * @property \Illuminate\Support\Carbon $created_at
+ * @property \Illuminate\Support\Carbon $updated_at
+ * @property-read string $avatar_url
+ * @property-read \App\Models\User|null $user
+ * @property-read \App\Models\ProfessionalRole|null $professionalRole
+ * @property-read \Illuminate\Database\Eloquent\Collection<int,\App\Models\FreelancerReview> $reviews
+ * @property-read \Illuminate\Database\Eloquent\Collection<int,\App\Models\Workspace> $workspaces
+ * @property-read \Illuminate\Database\Eloquent\Collection<int,\App\Models\Skill> $skills
+ */
 class FreelancerProfile extends Model
 {
     use HasFactory;
@@ -131,10 +163,10 @@ class FreelancerProfile extends Model
         $count = \App\Models\Workspace::whereHas('users', function($q) {
             $q->where('users.id', $this->user_id);
         })->count();
-        
-        $this->workspaces_count = $count;
-        // Do not call save() here because workspaces_count is not a database column.
-        // It is dynamically calculated and appended when needed.
+
+        // workspaces_count is not a DB column — use setAttribute to bypass
+        // PHPStan's "property not writable" check on declared @property-read fields.
+        $this->setAttribute('workspaces_count', $count);
     }
 }
 

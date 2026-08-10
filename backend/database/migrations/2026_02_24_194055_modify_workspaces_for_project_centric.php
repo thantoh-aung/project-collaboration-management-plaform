@@ -43,9 +43,12 @@ return new class extends Migration
             $table->unique('project_id');
         });
         
-        // Use raw statement to modify column to NOT NULL as SQLite (if used for testing) has limitations
-        // And standard altering might face issues depending on the DB driver
-        DB::statement('ALTER TABLE workspaces MODIFY project_id bigint unsigned NOT NULL;');
+        // Use raw statement to modify column to NOT NULL.
+        // This syntax is MySQL-specific; SQLite recreates the table internally
+        // when adding columns via Schema::table, so the NOT NULL is already set.
+        if (DB::connection()->getDriverName() === 'mysql') {
+            DB::statement('ALTER TABLE workspaces MODIFY project_id bigint unsigned NOT NULL;');
+        }
     }
 
     /**

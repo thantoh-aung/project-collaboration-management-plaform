@@ -13,7 +13,45 @@ use OwenIt\Auditing\Auditable as AuditableTrait;
 use Spatie\EloquentSortable\Sortable;
 use Spatie\EloquentSortable\SortableTrait;
 
+
+/**
+ * @property int $id
+ * @property int $project_id
+ * @property int|null $group_id
+ * @property int|null $created_by_user_id
+ * @property int|null $assigned_to_user_id
+ * @property int|null $invoice_id
+ * @property string $name
+ * @property string|null $title  Alias for name (legacy API compat)
+ * @property int|null $number
+ * @property string|null $description
+ * @property string|null $status
+ * @property string|null $priority
+ * @property array|null $labels
+ * @property array|null $attachments
+ * @property array|null $subscribers
+ * @property \Illuminate\Support\Carbon|null $due_on
+ * @property string|null $estimation
+ * @property string|null $time_estimate
+ * @property string|null $time_spent
+ * @property string|null $pricing_type
+ * @property string|null $fixed_price
+ * @property bool $hidden_from_clients
+ * @property bool $billable
+ * @property int $order_column
+ * @property \Illuminate\Support\Carbon|null $assigned_at
+ * @property \Illuminate\Support\Carbon|null $completed_at
+ * @property \Illuminate\Support\Carbon|null $last_activity_at
+ * @property \Illuminate\Support\Carbon $created_at
+ * @property \Illuminate\Support\Carbon $updated_at
+ * @property-read \App\Models\Project $project
+ * @property-read \App\Models\TaskGroup|null $taskGroup
+ * @property-read \App\Models\User|null $createdByUser
+ * @property-read \App\Models\User|null $assignedToUser
+ * @property-read \App\Models\User|null $assignedUser  Alias for assignedToUser
+ */
 class Task extends Model implements Auditable, Sortable
+
 {
     use HasFactory, /*Archivable,*/ AuditableTrait, SortableTrait;
     protected static function boot()
@@ -125,8 +163,21 @@ class Task extends Model implements Auditable, Sortable
     }
 
     /**
-     * Get the invoice that this task belongs to.
+     * Alias for assignedToUser — used by API controllers that serialize as 'assigned_user'.
      */
+    public function assignedUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_to_user_id');
+    }
+
+    /**
+     * Get the title attribute — alias for name (legacy API compatibility).
+     */
+    public function getTitleAttribute(): string
+    {
+        return $this->name ?? '';
+    }
+
     public function invoice(): BelongsTo
     {
         return $this->belongsTo(Invoice::class);
