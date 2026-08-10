@@ -56,7 +56,7 @@ COPY nginx.conf /etc/nginx/conf.d/app.conf
 # WHY: The final image has no Node.js, no npm, no source code, no package.json.
 # It only contains Nginx + your ~1-3MB of HTML/JS/CSS. This is the correct
 # approach — smaller attack surface, faster pulls, faster cold starts.
-COPY --from=build /app/dist /usr/share/nginx/html
+COPY --from=build /app/public /usr/share/nginx/html
 
 # ── Security: Non-root ────────────────────────────────────────────────────────
 # WHY we leave the master process as root: Nginx master must run as root to

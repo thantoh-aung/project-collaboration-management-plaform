@@ -10,73 +10,73 @@ parameters:
     ignoreErrors:
         # Pivot model $role access — workspace_users pivot table has a 'role' column but
         # PHPStan sees it as the base Pivot class which has no typed properties.
-        - message: "#Access to an undefined property Illuminate\\\\Database\\\\Eloquent\\\\Relations\\\\Pivot::\\$role#"
+        - message: "~Access to an undefined property Illuminate\\\\Database\\\\Eloquent\\\\Relations\\\\Pivot::\\$role~"
           reportUnmatched: false
 
         # BelongsToMany with pivot returns Model&object{pivot:Pivot}|null — $id is valid
         # at runtime but PHPStan can't resolve it on the intersection type.
-        - message: "#Access to an undefined property Illuminate\\\\Database\\\\Eloquent\\\\Model&object\\{pivot: Illuminate\\\\Database\\\\Eloquent\\\\Relations\\\\Pivot\\}::\\$(id|name)#"
+        - message: "~Access to an undefined property Illuminate\\\\Database\\\\Eloquent\\\\Model&object\\{pivot: Illuminate\\\\Database\\\\Eloquent\\\\Relations\\\\Pivot\\}::\\$(id|name)~"
           reportUnmatched: false
 
         # Carbon date methods called on string — these fields are cast to 'date'/'datetime'
         # in the model's casts() method so they are Carbon instances at runtime.
         # PHPStan cannot see through dynamic casts at level 5 without full Larastan inference.
-        - message: "#Cannot call method (toDateString|diffInMinutes|isPast)\\(\\) on string#"
+        - message: "~Cannot call method (toDateString|diffInMinutes|isPast)\\(\\) on string~"
           reportUnmatched: false
 
         # Anonymous function unused $use variables — these are legacy closures where
         # the captured variable ended up unused after refactoring.
-        - message: "#Anonymous function has an unused use#"
+        - message: "~Anonymous function has an unused use~"
           reportUnmatched: false
 
         # Right side of || always false — PHPStan detects a redundant condition; this is
         # a code smell but not a runtime bug. Suppressed at level 5 as a minor quality issue.
-        - message: "#Right side of \\|\\| is always false#"
+        - message: "~Right side of \\|\\| is always false~"
           reportUnmatched: false
 
         # If condition is always true — similar to above, PHPStan detects a condition
         # that can never be false. These are defensive null checks in controllers.
-        - message: "#If condition is always true#"
+        - message: "~If condition is always true~"
           reportUnmatched: false
 
         # Offset 1 on array always exists — PHPStan false positive on array destructuring
         # with ?? null coalescing where the array structure is statically known.
-        - message: "#Offset 1 on array.* on left side of \\?\\? always exists#"
+        - message: "~Offset 1 on array.* on left side of \\?\\? always exists~"
           reportUnmatched: false
 
         # $workspace_id on generic Model — Controllers use find()/firstWhere() that return
         # Model|null. These properties exist on Workspace but PHPStan sees the generic type.
-        - message: "#Access to an undefined property Illuminate\\\\Database\\\\Eloquent\\\\Model::\\$workspace_id#"
+        - message: "~Access to an undefined property Illuminate\\\\Database\\\\Eloquent\\\\Model::\\$workspace_id~"
           reportUnmatched: false
 
         # WorkspaceUser $role — WorkspaceUser model has $role column but is accessed via
         # a generic HasMany first() result without full typing.
-        - message: "#Access to an undefined property Illuminate\\\\Database\\\\Eloquent\\\\Model::\\$role#"
+        - message: "~Access to an undefined property Illuminate\\\\Database\\\\Eloquent\\\\Model::\\$role~"
           reportUnmatched: false
 
         # Workspace typed as generic Model in some controller patterns
-        - message: "#Access to an undefined property Illuminate\\\\Database\\\\Eloquent\\\\Model::\\$workspace$#"
+        - message: "~Access to an undefined property Illuminate\\\\Database\\\\Eloquent\\\\Model::\\$workspace$~"
           reportUnmatched: false
 
         # The map() callback type is unresolvable when the collection items are accessed
         # through a dynamically typed relation. This is a Larastan limitation at level 5.
-        - message: "#Parameter \#1 \\$callback of method Illuminate\\\\Database\\\\Eloquent\\\\Collection.*map\\(\\) contains unresolvable type#"
+        - message: "~Parameter #1 \\$callback of method Illuminate\\\\Database\\\\Eloquent\\\\Collection.*map\\(\\) contains unresolvable type~"
           reportUnmatched: false
 
         # User typed as generic Model in Workspace controller join flow
-        - message: "#Parameter \#1 \\$user of method App\\\\Models\\\\Workspace::addUser\\(\\) expects App\\\\Models\\\\User, Illuminate\\\\Database\\\\Eloquent\\\\Model\\|null given#"
+        - message: "~Parameter #1 \\$user of method App\\\\Models\\\\Workspace::addUser\\(\\) expects App\\\\Models\\\\User, Illuminate\\\\Database\\\\Eloquent\\\\Model\\|null given~"
           reportUnmatched: false
 
         # Project typed as generic Model in access-check calls
-        - message: "#Parameter \#1 \\$project of method App\\\\Models\\\\User::hasProjectAccess\\(\\) expects App\\\\Models\\\\Project, Illuminate\\\\Database\\\\Eloquent\\\\Model\\|null given#"
+        - message: "~Parameter #1 \\$project of method App\\\\Models\\\\User::hasProjectAccess\\(\\) expects App\\\\Models\\\\Project, Illuminate\\\\Database\\\\Eloquent\\\\Model\\|null given~"
           reportUnmatched: false
 
         # FreelancerProfile workspaces_count — declared as @property (writable) but
         # PHPStan may still flag the setAttribute call in edge cases.
-        - message: "#Property App\\\\Models\\\\FreelancerProfile::\\$workspaces_count is not writable#"
+        - message: "~Property App\\\\Models\\\\FreelancerProfile::\\$workspaces_count is not writable~"
           reportUnmatched: false
 
         # PreProjectChat/Message $sender, $client, $freelancer typed as generic Model
         # through BelongsTo — covered by @var annotations in the model methods.
-        - message: "#Property App\\\\Models\\\\(PreProjectChat|PreProjectMessage)::\\$(client|freelancer|sender) is not writable#"
+        - message: "~Property App\\\\Models\\\\(PreProjectChat|PreProjectMessage)::\\$(client|freelancer|sender) is not writable~"
           reportUnmatched: false
