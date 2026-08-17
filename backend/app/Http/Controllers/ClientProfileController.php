@@ -6,6 +6,7 @@ use App\Models\ClientProfile;
 use App\Models\ProjectPost;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 
 class ClientProfileController extends Controller
@@ -116,7 +117,11 @@ class ClientProfileController extends Controller
         // Handle avatar upload (stored on users table)
         if ($request->hasFile('avatar')) {
             $request->validate(['avatar' => 'image|mimes:jpeg,png,jpg,webp|max:2048']);
-            $path = $request->file('avatar')->store('profile-photos', 'public');
+            $avatarFile = $request->file('avatar');
+            $extension = $avatarFile->getClientOriginalExtension();
+            $avatarName = Str::uuid() . ($extension ? ".{$extension}" : '');
+            $disk = config('filesystems.default');
+            $path = $avatarFile->storeAs('profile-photos', $avatarName, $disk);
             $user->update(['avatar' => '/storage/' . $path]);
         }
 

@@ -7,6 +7,7 @@ use App\Models\Task;
 use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class AttachmentController extends Controller
 {
@@ -22,7 +23,13 @@ class AttachmentController extends Controller
 
         $file = $data['file'];
 
-        $storedPath = $file->store("attachments/{$task->id}", 'public');
+        // Generate a unique object key to prevent path traversal and filename collisions.
+        // Original filename is preserved in the 'filename' column for display purposes.
+        $extension = $file->getClientOriginalExtension();
+        $storedPath = "attachments/{$task->id}/" . Str::uuid() . ($extension ? ".{$extension}" : '');
+
+        $disk = config('filesystems.default');
+        $file->storeAs("attachments/{$task->id}", basename($storedPath), $disk);
 
         $attachment = Attachment::create([
             'task_id' => $task->id,
@@ -32,7 +39,6 @@ class AttachmentController extends Controller
             'mime_type' => $file->getClientMimeType(),
         ]);
 
-        // Trigger notification
         NotificationService::attachmentAdded($task, $user, $file->getClientOriginalName());
 
         return response()->json([
@@ -47,7 +53,7 @@ class AttachmentController extends Controller
         abort_unless($user && $user->can('update', $attachment->task), 403);
 
         if ($attachment->path) {
-            Storage::disk('public')->delete($attachment->path);
+            Storage::disk(config('filesystems.default'))->delete($attachment->path);
         }
 
         $attachment->delete();

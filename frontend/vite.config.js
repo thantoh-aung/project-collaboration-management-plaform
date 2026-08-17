@@ -9,8 +9,6 @@ export default defineConfig({
         laravel({
             input: ['src/css/app.css', 'src/js/app.jsx'],
             refresh: true,
-            // Point the build output to a local public folder within the container
-            // The Dockerfile will then copy this to Nginx
             publicDirectory: 'public',
             buildDirectory: 'build',
         }),
@@ -28,6 +26,22 @@ export default defineConfig({
         strictPort: true,
         hmr: {
             host: 'localhost',
+        },
+        proxy: {
+            // Forward all non-Vite requests to the Laravel backend.
+            // WHY: Without this proxy, visiting localhost:5173 shows Vite's
+            // default page instead of the Laravel application.
+            //
+            // VITE_BACKEND_URL:
+            //   Docker:  http://backend:8000 (service name in docker network)
+            //   Local:   http://localhost:8000 (php artisan serve on host)
+            //
+            // Vite serves its own paths (/@vite/*, /@fs/*, *.js, *.css)
+            // BEFORE this proxy is evaluated, so there is no conflict.
+            '/': {
+                target: process.env.VITE_BACKEND_URL || 'http://localhost:8000',
+                changeOrigin: true,
+            },
         },
     },
 });

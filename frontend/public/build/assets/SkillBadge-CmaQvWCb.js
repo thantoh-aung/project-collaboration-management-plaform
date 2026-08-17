@@ -1,0 +1,1 @@
+import{j as t}from"./app-D9E3gztC.js";function i({skill:e}){const n=typeof e=="object"?e.name:e;return t.jsx("span",{className:"inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-500/20 text-indigo-300 border border-indigo-500/20",children:n})}export{i as S};

@@ -10,6 +10,7 @@ use App\Services\WorkspaceCreationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 
 class PreProjectChatController extends Controller
@@ -500,18 +501,19 @@ class PreProjectChatController extends Controller
             abort(403);
         }
 
-        // Allow file sharing even after workspace creation
-        // Only block if chat is explicitly closed
         if ($chat->status === 'closed') {
             return response()->json(['error' => 'This chat has been closed.'], 422);
         }
 
         $request->validate([
-            'file' => 'required|file|max:10240', // 10MB max
+            'file' => 'required|file|max:10240',
         ]);
 
         $file = $request->file('file');
-        $path = $file->store('chat-files', 'public');
+        $extension = $file->getClientOriginalExtension();
+        $fileName = Str::uuid() . ($extension ? ".{$extension}" : '');
+        $disk = config('filesystems.default');
+        $path = $file->storeAs('chat-files', $fileName, $disk);
 
         $message = PreProjectMessage::create([
             'chat_id' => $chat->id,
@@ -554,21 +556,22 @@ class PreProjectChatController extends Controller
             abort(403);
         }
 
-        // Allow file sharing even after workspace creation
-        // Only block if chat is explicitly closed
         if ($chat->status === 'closed') {
             return response()->json(['error' => 'This chat has been closed.'], 422);
         }
 
         $request->validate([
-            'images.*' => 'required|file|image|max:5120', // 5MB max per image, image files only
+            'images.*' => 'required|file|image|max:5120',
         ]);
 
         $images = $request->file('images');
         $messages = [];
+        $disk = config('filesystems.default');
 
         foreach ($images as $image) {
-            $path = $image->store('chat-files', 'public');
+            $extension = $image->getClientOriginalExtension();
+            $fileName = Str::uuid() . ($extension ? ".{$extension}" : '');
+            $path = $image->storeAs('chat-files', $fileName, $disk);
 
             $message = PreProjectMessage::create([
                 'chat_id' => $chat->id,
@@ -630,14 +633,14 @@ class PreProjectChatController extends Controller
         }
 
         $request->validate([
-            'voice' => 'required|file|max:5120|mimes:webm,ogg,mp3,wav,m4a', // 5MB max, audio formats
+            'voice' => 'required|file|max:5120|mimes:webm,ogg,mp3,wav,m4a',
         ]);
 
         $voiceFile = $request->file('voice');
-        $path = $voiceFile->store('chat-voices', 'public');
-
-        // Get audio duration (simplified - in production you might use a library like getID3)
-        $duration = 0; // We'll store duration in frontend for now
+        $extension = $voiceFile->getClientOriginalExtension();
+        $voiceName = Str::uuid() . ($extension ? ".{$extension}" : '');
+        $disk = config('filesystems.default');
+        $path = $voiceFile->storeAs('chat-voices', $voiceName, $disk);
 
         $message = PreProjectMessage::create([
             'chat_id' => $chat->id,

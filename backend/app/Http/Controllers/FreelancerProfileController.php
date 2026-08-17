@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\FreelancerProfile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 
 class FreelancerProfileController extends Controller
@@ -56,16 +57,23 @@ class FreelancerProfileController extends Controller
         // Handle avatar upload
         if ($request->hasFile('avatar')) {
             $request->validate(['avatar' => 'image|mimes:jpeg,png,jpg,webp|max:2048']);
-            $path = $request->file('avatar')->store('profile-photos', 'public');
+            $avatarFile = $request->file('avatar');
+            $extension = $avatarFile->getClientOriginalExtension();
+            $avatarName = Str::uuid() . ($extension ? ".{$extension}" : '');
+            $disk = config('filesystems.default');
+            $path = $avatarFile->storeAs('profile-photos', $avatarName, $disk);
             $data['avatar'] = '/storage/' . $path;
-            // Also sync avatar to users table so navbar stays updated
             $user->update(['avatar' => '/storage/' . $path]);
         }
 
         // Handle CV upload
         if ($request->hasFile('cv')) {
             $request->validate(['cv' => 'file|mimes:pdf,doc,docx|max:5120']);
-            $cvPath = $request->file('cv')->store('cvs', 'public');
+            $cvFile = $request->file('cv');
+            $extension = $cvFile->getClientOriginalExtension();
+            $cvName = Str::uuid() . ($extension ? ".{$extension}" : '');
+            $disk = config('filesystems.default');
+            $cvPath = $cvFile->storeAs('cvs', $cvName, $disk);
             $data['cv_path'] = '/storage/' . $cvPath;
         }
 
