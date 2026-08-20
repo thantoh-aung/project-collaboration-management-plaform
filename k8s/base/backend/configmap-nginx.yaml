@@ -1,0 +1,71 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-nginx-conf
+  namespace: collabtool
+  labels:
+    app.kubernetes.io/name: backend
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/part-of: collabtool
+data:
+  default.conf: |
+    upstream php-fpm {
+      # php-fpm container is in the same pod — loopback address, no network hop.
+      server 127.0.0.1:9000;
+    }
+
+    server {
+      listen 80;
+      index index.php;
+      root /var/www/public;  # Laravel public directory
+
+      # Security headers
+      add_header X-Frame-Options "SAMEORIGIN"       always;
+      add_header X-Content-Type-Options "nosniff"   always;
+      add_header Referrer-Policy "strict-origin"     always;
+
+      # ── Health check endpoint ─────────────────────────────────────────────
+      # Lightweight: returns 200 immediately without hitting php-fpm.
+      # Used by both K8s liveness/readiness probes AND the ALB target group
+      # health check (alb.ingress.kubernetes.io/healthcheck-path: /healthz).
+      location = /healthz {
+        access_log off;
+        return 200 "OK";
+        add_header Content-Type text/plain;
+      }
+
+      # SPA + Laravel catch-all.
+      # try_files: serve the file directly, or the directory, or fall back
+      # to index.php (Laravel's front controller) with the original query string.
+      location / {
+        try_files $uri $uri/ /index.php?$query_string;
+      }
+
+      # API routes are handled by Laravel — same mechanism as /.
+      # This explicit block is here for clarity and to allow future per-path
+      # configuration (e.g., rate limiting, logging) without touching the
+      # catch-all / block.
+      location /api {
+        try_files $uri $uri/ /index.php?$query_string;
+      }
+
+      # PHP-FPM FastCGI pass
+      location ~ \.php$ {
+        include fastcgi_params;
+        fastcgi_pass php-fpm;
+        fastcgi_index index.php;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        fastcgi_param DOCUMENT_ROOT   $realpath_root;
+        fastcgi_param PATH_INFO       $fastcgi_path_info;
+        fastcgi_split_path_info       ^(.+\.php)(/.+)$;
+
+        # Timeouts: give Laravel up to 60s for slow queries.
+        fastcgi_read_timeout 60s;
+      }
+
+      # Deny access to hidden files (e.g. .env, .git)
+      location ~ /\. {
+        deny all;
+      }
+    }
+

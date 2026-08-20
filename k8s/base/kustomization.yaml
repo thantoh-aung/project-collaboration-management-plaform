@@ -1,0 +1,11 @@
+resources:
+- namespace.yaml
+- ingress.yaml
+- backend/serviceaccount.yaml
+- backend/secret-provider-class.yaml
+- backend/configmap-rds.yaml
+- backend/deployment.yaml
+- backend/service.yaml
+- backend/configmap-nginx.yaml
+- frontend/deployment.yaml
+- frontend/service.yaml

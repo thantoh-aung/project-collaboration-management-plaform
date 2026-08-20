@@ -63,13 +63,13 @@ module "eks" {
     }
 
     kube-proxy = {
-      most_recent       = true
-      before_compute    = true
+      most_recent    = true
+      before_compute = true
     }
 
     vpc-cni = {
-      most_recent       = true
-      before_compute    = true
+      most_recent    = true
+      before_compute = true
     }
 
     eks-pod-identity-agent = {

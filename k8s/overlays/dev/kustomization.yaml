@@ -1,0 +1,8 @@
+resources:
+- ../../base
+
+images:
+- name: 825555019326.dkr.ecr.ap-southeast-1.amazonaws.com/collabtool/backend
+  newTag: placeholder
+- name: 825555019326.dkr.ecr.ap-southeast-1.amazonaws.com/collabtool/frontend
+  newTag: placeholder

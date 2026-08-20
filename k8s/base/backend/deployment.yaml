@@ -1,0 +1,297 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: collabtool
+  labels:
+    app.kubernetes.io/name: backend
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/part-of: collabtool
+spec:
+  replicas: 2
+
+  # Rolling update: replace one pod at a time, never go below 1 available.
+  # WHY maxUnavailable=0: guarantees at least 2 healthy pods exist during
+  # the update window, so no user requests are dropped.
+  # WHY maxSurge=1: briefly creates one extra pod (3 total) during rollout
+  # so the new pod is healthy before an old one is terminated.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: backend
+
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: backend
+        app.kubernetes.io/component: backend
+        app.kubernetes.io/part-of: collabtool
+    spec:
+      # collabtool-backend SA is linked to CollabTool-Backend-SecretsRole via
+      # EKS Pod Identity. The agent injects STS credentials that the CSI
+      # driver uses to call secretsmanager:GetSecretValue at pod start.
+      serviceAccountName: collabtool-backend
+
+      # Pod-level security context: only fields valid here.
+      # WHY fsGroup=33: the CSI tmpfs volume and emptyDir volumes for storage/
+      # bootstrap-cache are owned by root when mounted. Setting fsGroup=33
+      # makes the kernel chown them to www-data so php-fpm can write to them.
+      #
+      # WHY NO runAsNonRoot / runAsUser / runAsGroup here:
+      #   The entrypoint script (docker-entrypoint.sh) runs as root first to
+      #   `chown` mounted volumes, then uses `su-exec` to drop to www-data
+      #   before exec-ing php-fpm. The Dockerfile explicitly documents this
+      #   su-exec pattern — setting runAsUser at the pod level would prevent
+      #   the entrypoint from running chown and break container startup.
+      #   Each container sets its own runAsUser in container-level securityContext.
+      #
+      # NOTE: allowPrivilegeEscalation and capabilities are CONTAINER-level
+      # fields — they are set on each container below, not here.
+      securityContext:
+        fsGroup: 33
+
+      # Ensure image pulls always succeed even if the node previously cached an
+      # older image. Applies to both containers in this pod.
+      # WHY: IfNotPresent (default) would silently use a stale cached image
+      # after a tag is force-pushed. sha-tagged images are immutable so this
+      # only matters during development or disaster recovery.
+      imagePullPolicy: IfNotPresent
+
+      # ── Init container: copy Laravel app code to shared volume ────────────
+      # WHY: The nginx sidecar uses nginx:1.27-alpine which doesn't contain
+      # the Laravel application. Both nginx and php-fpm need access to /var/www.
+      # The initContainer copies the app from the backend image into a shared
+      # emptyDir so both main containers can mount it.
+      # Runs as non-root (UID 33) — cp -a works fine for world-readable files.
+      initContainers:
+        - name: init-app
+          image: 825555019326.dkr.ecr.ap-southeast-1.amazonaws.com/collabtool/backend:placeholder
+          command: ["cp", "-a", "/var/www/.", "/var/www-shared/"]
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 33
+            runAsGroup: 33
+          volumeMounts:
+            - name: app-code
+              mountPath: /var/www-shared
+
+      containers:
+        # ── Container 1: PHP-FPM (Laravel) ─────────────────────────────────
+        - name: php-fpm
+          image: 825555019326.dkr.ecr.ap-southeast-1.amazonaws.com/collabtool/backend:placeholder
+          ports:
+            - containerPort: 9000
+              name: fpm
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            # WHY false: Laravel needs write access to storage/ and bootstrap/
+            # cache/. The entrypoint.sh pre-creates these and chowns them.
+            readOnlyRootFilesystem: false
+
+          # ── Environment sources ─────────────────────────────────────────
+          # envFrom bulk-injects all keys from each source.
+          # ORDER: later entries override earlier ones for duplicate keys.
+          # rds-credentials is last so DB_USERNAME/DB_PASSWORD always win.
+          envFrom:
+            - secretRef:
+                # APP_KEY, MAIL_*, OPENROUTER_*, GITHUB/GOOGLE OAuth, etc.
+                # Must be pre-created before first deploy:
+                #   kubectl create secret generic backend-env \
+                #     --from-env-file=backend/.env.prod -n collabtool
+                # optional: true prevents pod crash if the secret is temporarily
+                # absent; the app will fail at boot anyway, but the pod can
+                # be scheduled and debugged.
+                name: backend-env
+                optional: true
+
+            - configMapRef:
+                # DB_HOST, DB_PORT, DB_NAME, DB_CONNECTION
+                # Created by the CI/CD deploy job via envsubst + terraform output
+                name: rds-connection-info
+
+            - secretRef:
+                # DB_USERNAME, DB_PASSWORD
+                # Created and kept in sync by the Secrets Store CSI Driver.
+                # This Secret does NOT exist until the first pod mounts the
+                # CSI volume below — that mount is the trigger for the sync.
+                name: rds-credentials
+
+          volumeMounts:
+            # Shared app code volume — initContainer copies Laravel source here.
+            # Mounted at /var/www so php-fpm can access the application.
+            - name: app-code
+              mountPath: /var/www
+
+            # Laravel runtime write directories.
+            # emptyDir gives each pod its own ephemeral scratch space so pods
+            # don't share state via the filesystem (stateless by design).
+            # These overlay on top of app-code at their respective paths.
+            - name: storage
+              mountPath: /var/www/storage
+            - name: bootstrap-cache
+              mountPath: /var/www/bootstrap/cache
+
+            # CRITICAL: this mount triggers the CSI driver to fetch the secret.
+            # Without at least one pod mounting this volume, the secretObjects
+            # sync never fires and the rds-credentials K8s Secret is never
+            # created — making the envFrom secretRef above fail.
+            - name: secrets-store
+              mountPath: /mnt/secrets-store
+              readOnly: true
+
+          # PHP-FPM does not speak HTTP; check TCP socket on port 9000.
+          # nc (netcat/BusyBox) is always present in Alpine images.
+          livenessProbe:
+            exec:
+              command: ["nc", "-z", "127.0.0.1", "9000"]
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+          # WHY longer initial delay for readiness: Laravel's entrypoint runs
+          # config:cache, route:cache, view:cache in production mode before
+          # php-fpm starts. Give it 10s to complete those.
+          readinessProbe:
+            exec:
+              command: ["nc", "-z", "127.0.0.1", "9000"]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+
+        # ── Container 2: Nginx (reverse proxy / static files) ──────────────
+        # Sits in the same pod as php-fpm. Receives HTTP on port 80 and
+        # proxies PHP requests to 127.0.0.1:9000 (FastCGI/php-fpm).
+        # Public directory is served from the shared app-code volume at
+        # /var/www/public — copied by the init-app initContainer.
+        - name: nginx
+          image: nginx:1.27-alpine
+          ports:
+            - containerPort: 80
+              name: http
+
+          securityContext:
+            # WHY runAsUser 101: 'nginx' user in the Alpine Nginx image.
+            runAsUser: 101
+            runAsGroup: 101
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+              # WHY add NET_BIND_SERVICE: nginx master must bind port 80.
+              # Ports < 1024 require CAP_NET_BIND_SERVICE or root.
+              # With runAsUser 101 (non-root), this capability is required.
+              add: ["NET_BIND_SERVICE"]
+            # WHY false: nginx needs /var/cache/nginx, /var/run, /tmp writable.
+            readOnlyRootFilesystem: false
+
+          volumeMounts:
+            # Shared app code volume — initContainer copies Laravel source here.
+            # nginx serves static files from /var/www/public.
+            - name: app-code
+              mountPath: /var/www
+            # Custom nginx config from the ConfigMap in this namespace.
+            # Defines the upstream to php-fpm and Laravel routing rules.
+            - name: nginx-conf
+              mountPath: /etc/nginx/conf.d
+            # Writable dirs for nginx runtime (PID file, cache, temp files).
+            # Required because readOnlyRootFilesystem is false but the overlay
+            # filesystem may have permission issues with fsGroup=33.
+            - name: nginx-tmp
+              mountPath: /tmp
+            - name: nginx-cache
+              mountPath: /var/cache/nginx
+            - name: nginx-run
+              mountPath: /var/run
+
+          # HTTP health check via nginx itself (not php-fpm).
+          # WHY /healthz: a dedicated static endpoint that returns 200
+          # immediately without hitting php-fpm. Confirms nginx is running
+          # and accepting connections — the correct liveness signal.
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "200m"
+              memory: "256Mi"
+
+      volumes:
+        # Shared app code — initContainer copies Laravel source here.
+        # Both php-fpm and nginx mount this at /var/www.
+        - name: app-code
+          emptyDir: {}
+
+        # nginx site configuration (from ConfigMap backend-nginx-conf)
+        - name: nginx-conf
+          configMap:
+            name: backend-nginx-conf
+
+        # Ephemeral storage for Laravel's framework cache, sessions, views.
+        # WHY emptyDir: Laravel's filesystem is stateless in this architecture.
+        # Persistent state (user uploads) goes to S3 via FILESYSTEM_DISK=s3.
+        - name: storage
+          emptyDir: {}
+
+        - name: bootstrap-cache
+          emptyDir: {}
+
+        # Writable tmpfs for nginx runtime files (PID, cache, temp).
+        # Memory-backed so they're fast and ephemeral.
+        - name: nginx-tmp
+          emptyDir:
+            medium: Memory
+        - name: nginx-cache
+          emptyDir:
+            medium: Memory
+        - name: nginx-run
+          emptyDir:
+            medium: Memory
+
+        # Secrets Store CSI volume.
+        # driver: secrets-store.csi.k8s.io — installed by the
+        #   secrets-store-csi-driver Helm release (terraform/helm.tf).
+        # secretProviderClass: rds-credentials — rendered and applied by the
+        #   CI/CD deploy job before `kubectl apply -k` runs.
+        # This volume MUST be mounted for the rds-credentials K8s Secret sync
+        # to fire. It is the trigger — not just a passive mount.
+        - name: secrets-store
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: rds-credentials

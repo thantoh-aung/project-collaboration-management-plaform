@@ -15,3 +15,27 @@ variable "project_name" {
   type        = string
   default     = "collabtool"
 }
+
+variable "db_instance_class" {
+  description = "RDS PostgreSQL instance class"
+  type        = string
+  default     = "db.t3.micro"
+}
+
+variable "db_name" {
+  description = "Initial PostgreSQL database name"
+  type        = string
+  default     = "collabtool"
+}
+
+variable "db_username" {
+  description = "RDS master username"
+  type        = string
+  default     = "collabtool_admin"
+}
+
+variable "db_multi_az" {
+  description = "Enable Multi-AZ for RDS"
+  type        = bool
+  default     = false
+}

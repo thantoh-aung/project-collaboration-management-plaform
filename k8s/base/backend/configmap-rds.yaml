@@ -1,0 +1,50 @@
+# ==========================================================================
+# ConfigMap: rds-connection-info
+# ==========================================================================
+# DYNAMIC PLACEHOLDER -- substituted by the CI/CD deploy job via envsubst:
+#
+#   ${DB_HOST}   <-- terraform output -raw rds_endpoint
+#
+# WHY ConfigMap (not Secret) for DB_HOST / DB_PORT / DB_NAME?
+#   These are infrastructure addresses, not credentials. They are not
+#   sensitive -- knowing the RDS hostname is useless without the password.
+#   Using a ConfigMap rather than a Secret:
+#     - Avoids unnecessary base64 encoding and etcd encryption overhead
+#     - Makes `kubectl describe configmap rds-connection-info` a safe,
+#       instant debugging step (no --decode needed)
+#     - Clearly signals to any reader: this is config, not a secret
+#
+# WHY NOT hardcode DB_HOST?
+#   The RDS endpoint hostname is computed by Terraform after the instance
+#   is created. It changes on destroy+apply. envsubst injection from
+#   `terraform output -raw rds_endpoint` ensures it is always current.
+#
+# WHY DB_CONNECTION = pgsql?
+#   A new Laravel project defaults to DB_CONNECTION=mysql. Our RDS
+#   instance is PostgreSQL. Without this override Laravel would try to
+#   use the mysql driver and fail at boot.
+#
+# USAGE in deployment.yaml:
+#   envFrom:
+#     - configMapRef:
+#         name: rds-connection-info   # injects DB_HOST, DB_PORT, DB_NAME, DB_CONNECTION
+#     - secretRef:
+#         name: rds-credentials       # injects DB_USERNAME, DB_PASSWORD (CSI-synced)
+# ==========================================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rds-connection-info
+  namespace: collabtool
+  labels:
+    app.kubernetes.io/name: rds-connection-info
+    app.kubernetes.io/component: config
+    app.kubernetes.io/part-of: collabtool
+data:
+  # ${DB_HOST} substituted by envsubst: terraform output -raw rds_endpoint
+  # `rds_endpoint` is the hostname-only attribute (no :5432 suffix).
+  DB_HOST: "${DB_HOST}"
+  DB_PORT: "5432"
+  DB_NAME: "collabtool"
+  # Tell Laravel to use the PostgreSQL driver (default is mysql).
+  DB_CONNECTION: "pgsql"

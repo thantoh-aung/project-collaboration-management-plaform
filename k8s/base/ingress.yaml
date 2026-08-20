@@ -1,0 +1,77 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: collabtool-ingress
+  namespace: collabtool
+  labels:
+    app.kubernetes.io/name: collabtool-ingress
+    app.kubernetes.io/part-of: collabtool
+  annotations:
+    # ── ALB provisioning ─────────────────────────────────────────────────────
+    # internet-facing: ALB is reachable from the public internet.
+    # WHY NOT internal: this is the entry point for end users.
+    alb.ingress.kubernetes.io/scheme: internet-facing
+
+    # ip target type: ALB routes directly to Pod IPs (not EC2 node IPs).
+    # WHY ip over instance: avoids an extra hop through kube-proxy DNAT.
+    # Requires VPC CNI (Amazon VPC CNI is the default for EKS).
+    alb.ingress.kubernetes.io/target-type: ip
+
+    # Listen on HTTP:80 only.
+    # For production, add HTTPS:443 here and reference an ACM cert ARN.
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}]'
+
+    # ── Health checks ─────────────────────────────────────────────────────────
+    # These are the ALB target group health checks (not K8s readiness probes).
+    # The ALB polls each registered pod IP on the specified path.
+    #
+    # WHY /healthz: both backend and frontend nginx configs define a
+    # `location = /healthz` block that returns 200 immediately without
+    # hitting php-fpm or any external dependency. This confirms nginx is
+    # running and accepting connections — the correct ALB health signal.
+    # Using one path for both target groups is valid because both services
+    # handle /healthz identically (200 OK, no backend dependency).
+    alb.ingress.kubernetes.io/healthcheck-protocol: HTTP
+    alb.ingress.kubernetes.io/healthcheck-interval-seconds: "15"
+    alb.ingress.kubernetes.io/healthcheck-timeout-seconds: "5"
+    alb.ingress.kubernetes.io/healthy-threshold-count: "2"
+    alb.ingress.kubernetes.io/unhealthy-threshold-count: "3"
+    alb.ingress.kubernetes.io/healthcheck-path: /healthz
+    alb.ingress.kubernetes.io/success-codes: "200"
+
+    # ── Target group attributes ───────────────────────────────────────────────
+    # Reduce deregistration delay so rolling updates complete faster.
+    # WHY 30s (not default 300s): pods are replaced every ~30s during a rolling
+    # update; waiting 5 minutes per pod makes a 2-pod rollout take 10 minutes.
+    alb.ingress.kubernetes.io/target-group-attributes: deregistration_delay.timeout_seconds=30
+
+    # ── Backend protocol ──────────────────────────────────────────────────────
+    alb.ingress.kubernetes.io/backend-protocol: HTTP
+spec:
+  # "alb" maps to the AWS Load Balancer Controller installed via Helm
+  # (terraform/helm.tf → helm_release.aws_load_balancer_controller).
+  ingressClassName: alb
+
+  rules:
+    - http:
+        paths:
+          # /api → backend Service (nginx:80 → php-fpm:9000 → Laravel)
+          # pathType: Prefix matches /api, /api/, /api/v1/... etc.
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: backend
+                port:
+                  number: 80
+
+          # / → frontend Service (nginx:80 → static React SPA)
+          # This catch-all must be listed LAST; ALB evaluates paths in order.
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80
+

@@ -423,3 +423,242 @@ jobs:
           build-args: |
             VITE_APP_URL=http://localhost:8000
             VITE_APP_NAME=CollabTool
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Job 6 — Deploy to EKS (dev)
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Runs ONLY after a successful docker-push on main.
+  # Uses a separate deploy IAM role (GitHubActions-CollabTool-Deploy) that has:
+  #   - eks:DescribeCluster (IAM policy) — to fetch cluster endpoint/CA for kubeconfig
+  #   - EKS access entry with AmazonEKSEditPolicy scoped to the collabtool namespace
+  # The ECR role is NOT reused here — separation of concerns.
+  #
+  # Image tag strategy:
+  #   docker/metadata-action produces: sha-<full 40-char git SHA>
+  #   We reconstruct this exact tag as: sha-${{ github.sha }}
+  #   This is passed to `kustomize edit set image` which rewrites the overlay
+  #   IN THE RUNNER WORKSPACE ONLY — no git commit is made.
+  #
+  # NO secrets (APP_KEY, DB_PASSWORD, etc.) are handled here.
+  # The backend-env Secret must be pre-created in the cluster externally.
+  # ═══════════════════════════════════════════════════════════════════════════
+  deploy:
+    name: Deploy to EKS (dev)
+    runs-on: ubuntu-22.04
+    needs: [docker-push]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+
+    permissions:
+      contents: read
+      id-token: write
+
+    env:
+      AWS_REGION: ap-southeast-1
+      EKS_CLUSTER_NAME: collabtool-dev-eks
+      ECR_REGISTRY: 825555019326.dkr.ecr.ap-southeast-1.amazonaws.com
+      BACKEND_IMAGE: 825555019326.dkr.ecr.ap-southeast-1.amazonaws.com/collabtool/backend
+      FRONTEND_IMAGE: 825555019326.dkr.ecr.ap-southeast-1.amazonaws.com/collabtool/frontend
+      K8S_NAMESPACE: collabtool
+      OVERLAY_DIR: k8s/overlays/dev
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # ── AWS authentication — separate deploy role ──────────────────────────
+      # WHY different role: GitHubActions-CollabTool-ECR only has ECR permissions.
+      # GitHubActions-CollabTool-Deploy has eks:DescribeCluster + EKS access entry
+      # scoped to the collabtool namespace. Least privilege — no ECR push here.
+      - name: Configure AWS credentials (deploy role)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::825555019326:role/GitHubActions-CollabTool-Deploy
+          aws-region: ${{ env.AWS_REGION }}
+
+      # ── Install kubectl ────────────────────────────────────────────────────
+      # WHY pinned version: unpinned kubectl can silently upgrade and introduce
+      # incompatibilities. Pin to a version within skew of the cluster (1.31).
+      # kubectl 1.31 is within the ±1 skew policy.
+      - name: Install kubectl
+        uses: azure/setup-kubectl@v4
+        with:
+          version: v1.31.0
+
+      # ── Install Kustomize ──────────────────────────────────────────────────
+      - name: Install Kustomize
+        uses: imranismail/setup-kustomize@v2
+        with:
+          kustomize-version: v5.4.2
+
+      # ── Configure kubeconfig ───────────────────────────────────────────────
+      # aws eks update-kubeconfig writes ~/.kube/config using the cluster
+      # endpoint and CA data fetched via eks:DescribeCluster.
+      - name: Configure kubeconfig
+        run: |
+          aws eks update-kubeconfig \
+            --name ${{ env.EKS_CLUSTER_NAME }} \
+            --region ${{ env.AWS_REGION }}
+
+      # ── Install Terraform (to read outputs) ────────────────────────────────
+      # WHY install Terraform in the deploy job?
+      #   Terraform owns two values that the K8s manifests need:
+      #     - RDS_SECRET_ARN  used in secret-provider-class.yaml
+      #     - DB_HOST         used in configmap-rds.yaml
+      #   These values change every destroy+apply and cannot be hard-coded.
+      #   `terraform output -raw` reads them from remote state (S3/local).
+      #   The deploy role already has AWS auth (configure-aws-credentials above)
+      #   so no additional AWS credentials are needed.
+      #
+      #   This step is the HANDOFF POINT between Terraform (platform) and
+      #   GitOps (app). Terraform outputs are the contract between the two layers.
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "~1.6"
+          terraform_wrapper: false   # wrapper adds extra stdout; we need raw values
+
+      - name: Terraform init (read-only, for outputs)
+        working-directory: terraform
+        run: terraform init -input=false -backend=false || terraform init -input=false
+        # WHY -backend=false first?
+        #   If you use local state (terraform.tfstate in the repo), -backend=false
+        #   skips S3/remote initialisation. If you use remote state (recommended
+        #   for teams), remove -backend=false so Terraform can read the state file.
+
+      # ── Inject Terraform outputs into K8s templates ────────────────────────
+      # WHY envsubst instead of Kustomize replacements?
+      #   envsubst is the simplest, most auditable bridge:
+      #     1. One shell command per template file.
+      #     2. No extra Kustomize configuration (no replacements: block needed).
+      #     3. The ${VARIABLE} placeholders in the YAML are self-documenting --
+      #        anyone reading the YAML immediately knows it needs substitution.
+      #
+      # The two template files use these placeholders:
+      #   k8s/base/backend/secret-provider-class.yaml  -> ${RDS_SECRET_ARN}, ${AWS_REGION}
+      #   k8s/base/backend/configmap-rds.yaml          -> ${DB_HOST}
+      #
+      # SECURITY: The rendered YAML is written only to a temp directory on the
+      #   runner's ephemeral filesystem. It is never printed to the CI log and
+      #   is deleted immediately after kubectl apply (see next step).
+      #   GitHub Actions should only handle the secret ARN and endpoint --
+      #   the actual database password never leaves AWS Secrets Manager;
+      #   it is fetched at pod runtime by the Secrets Store CSI Driver.
+      #
+      # WHY apply the two template files BEFORE `kubectl apply -k`?
+      #   The SecretProviderClass CRD instance and ConfigMap must exist before
+      #   the Deployment pods start. Deploying them first ensures ordering is
+      #   correct and the CSI volume mount does not fail on the first pod start.
+      - name: Inject Terraform outputs into K8s templates
+        working-directory: terraform
+        run: |
+          # Read outputs from Terraform state.
+          # These are non-secret infrastructure identifiers (ARN and hostname).
+          # The actual database password is never read here -- it lives in
+          # AWS Secrets Manager and is fetched at pod runtime by the CSI driver.
+          RDS_SECRET_ARN=$(terraform output -raw rds_secret_arn)
+          DB_HOST=$(terraform output -raw rds_endpoint)
+          AWS_REGION="${{ env.AWS_REGION }}"
+
+          # Export so envsubst can substitute the placeholders.
+          export RDS_SECRET_ARN DB_HOST AWS_REGION
+
+          # Render the two template manifests into an ephemeral temp directory.
+          # The rendered files are NOT printed to logs and are deleted after apply.
+          mkdir -p /tmp/k8s-rendered
+
+          envsubst < ../k8s/base/backend/secret-provider-class.yaml \
+            > /tmp/k8s-rendered/secret-provider-class.yaml
+
+          envsubst < ../k8s/base/backend/configmap-rds.yaml \
+            > /tmp/k8s-rendered/configmap-rds.yaml
+
+      # Apply the rendered infrastructure-dependent manifests first so the
+      # SecretProviderClass CRD instance exists before the Deployment pods
+      # try to mount it as a CSI volume.
+      # The temp directory is deleted immediately after apply so the rendered
+      # files (which contain the secret ARN) do not remain on the runner disk.
+      - name: Apply rendered infrastructure manifests
+        run: |
+          kubectl apply -f /tmp/k8s-rendered/secret-provider-class.yaml
+          kubectl apply -f /tmp/k8s-rendered/configmap-rds.yaml
+          rm -rf /tmp/k8s-rendered
+
+      # docker/metadata-action (used in docker-push job) produces tags of the form:
+      #   sha-<full 40-char lowercase git SHA>
+      # github.sha is the 40-char uppercase SHA; GitHub lowercases it automatically.
+      # We reconstruct the exact tag here WITHOUT calling docker/metadata-action.
+      #
+      # kustomize edit set image rewrites k8s/overlays/dev/kustomization.yaml
+      # IN THE RUNNER WORKSPACE ONLY. No git commit is made.
+      - name: Set image tags in Kustomize overlay
+        working-directory: ${{ env.OVERLAY_DIR }}
+        run: |
+          IMAGE_TAG="sha-${{ github.sha }}"
+          kustomize edit set image \
+            "${BACKEND_IMAGE}=${BACKEND_IMAGE}:${IMAGE_TAG}" \
+            "${FRONTEND_IMAGE}=${FRONTEND_IMAGE}:${IMAGE_TAG}"
+          echo "Image tag set to: ${IMAGE_TAG}"
+
+      # ── Verify rendered output before applying ─────────────────────────────
+      # Renders the full manifest to stdout so it is visible in the CI log.
+      # Validates that no :placeholder or :latest tag appears in the output.
+      - name: Render and verify Kustomize output
+        run: |
+          echo "=== Rendered Kustomize manifests ==="
+          kubectl kustomize ${{ env.OVERLAY_DIR }}
+          echo ""
+          echo "=== Verifying image tags ==="
+          RENDERED=$(kubectl kustomize ${{ env.OVERLAY_DIR }})
+          IMAGE_TAG="sha-${{ github.sha }}"
+
+          # Fail if any placeholder or latest tag slipped through
+          if echo "${RENDERED}" | grep -q ':placeholder'; then
+            echo "ERROR: :placeholder tag found in rendered output"
+            exit 1
+          fi
+          if echo "${RENDERED}" | grep -qE "${ECR_REGISTRY}.*:latest"; then
+            echo "ERROR: :latest ECR tag found in rendered output"
+            exit 1
+          fi
+          # Confirm both images resolve to the correct SHA tag
+          if ! echo "${RENDERED}" | grep -q "${BACKEND_IMAGE}:${IMAGE_TAG}"; then
+            echo "ERROR: backend image with tag ${IMAGE_TAG} not found in rendered output"
+            exit 1
+          fi
+          if ! echo "${RENDERED}" | grep -q "${FRONTEND_IMAGE}:${IMAGE_TAG}"; then
+            echo "ERROR: frontend image with tag ${IMAGE_TAG} not found in rendered output"
+            exit 1
+          fi
+          echo "Image tag verification passed: ${IMAGE_TAG}"
+
+      # ── Apply manifests ────────────────────────────────────────────────────
+      # kubectl apply is idempotent. Namespace collabtool and the backend-env
+      # Secret must already exist before the first run (manual pre-deployment step).
+      - name: Apply Kustomize manifests
+        run: |
+          kubectl apply -k ${{ env.OVERLAY_DIR }}
+
+      # ── Wait for rollout ───────────────────────────────────────────────────
+      # Fails the job if either Deployment does not reach a healthy state
+      # within 5 minutes. This catches image pull errors, CrashLoopBackOff, etc.
+      - name: Wait for backend rollout
+        run: |
+          kubectl rollout status deployment/backend \
+            -n ${{ env.K8S_NAMESPACE }} \
+            --timeout=300s
+
+      - name: Wait for frontend rollout
+        run: |
+          kubectl rollout status deployment/frontend \
+            -n ${{ env.K8S_NAMESPACE }} \
+            --timeout=300s
+
+      # ── Deployment summary ─────────────────────────────────────────────────
+      - name: Print deployment summary
+        if: always()
+        run: |
+          echo "=== Pod status ==="
+          kubectl get pods -n ${{ env.K8S_NAMESPACE }} -o wide
+          echo ""
+          echo "=== Ingress ==="
+          kubectl get ingress -n ${{ env.K8S_NAMESPACE }}

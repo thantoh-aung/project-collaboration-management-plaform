@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: collabtool
+  labels:
+    app.kubernetes.io/name: collabtool
+    app.kubernetes.io/part-of: collabtool

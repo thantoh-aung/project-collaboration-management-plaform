@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: collabtool
+  labels:
+    app.kubernetes.io/name: backend
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/part-of: collabtool
+spec:
+  # ClusterIP: internal-only. The ALB routes to pod IPs directly
+  # (target-type: ip) — it does not go through this ClusterIP VIP.
+  # ClusterIP still exists for pod-to-pod communication within the cluster.
+  type: ClusterIP
+  selector:
+    # Must match the pod template labels in deployment.yaml
+    app.kubernetes.io/name: backend
+  ports:
+    - name: http
+      port: 80
+      # targetPort: the nginx sidecar container's port 80.
+      # nginx receives HTTP and proxies FastCGI to php-fpm:9000 in the same pod.
+      targetPort: http
+      protocol: TCP
