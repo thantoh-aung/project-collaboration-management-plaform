@@ -558,7 +558,10 @@ jobs:
       - name: Set up Terraform
         uses: hashicorp/setup-terraform@v3
         with:
-          terraform_version: "~1.6"
+          # Pinned to the exact version used for local applies/migration.
+          # WHY not ~1.6: that constraint resolved to 1.6.6, which predates
+          # S3-backend use_lockfile (needs >= 1.10) and failed backend init.
+          terraform_version: "1.11.4"
           terraform_wrapper: false   # wrapper adds extra stdout; we need raw values
 
       - name: Terraform init (read-only, for outputs)
