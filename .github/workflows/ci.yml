@@ -599,9 +599,20 @@ jobs:
           # These are non-secret infrastructure identifiers (ARN and hostname).
           # The actual database password is never read here -- it lives in
           # AWS Secrets Manager and is fetched at pod runtime by the CSI driver.
-          RDS_SECRET_ARN=$(terraform output -raw rds_secret_arn)
-          DB_HOST=$(terraform output -raw rds_endpoint)
+          #
+          # WHY tr -d '\r\n': guards against stray carriage returns / newlines
+          #   being embedded in state values, which surface downstream as
+          #   kubectl's cryptic "yaml: control characters are not allowed".
+          RDS_SECRET_ARN=$(terraform output -raw rds_secret_arn | tr -d '\r\n')
+          DB_HOST=$(terraform output -raw rds_endpoint | tr -d '\r\n')
           AWS_REGION="${{ env.AWS_REGION }}"
+
+          # Fail fast with a clear message instead of rendering empty placeholders.
+          : "${RDS_SECRET_ARN:?Terraform output rds_secret_arn is empty}"
+          : "${DB_HOST:?Terraform output rds_endpoint is empty}"
+
+          echo "RDS_SECRET_ARN length: ${#RDS_SECRET_ARN}"
+          echo "DB_HOST length: ${#DB_HOST}"
 
           # Export so envsubst can substitute the placeholders.
           export RDS_SECRET_ARN DB_HOST AWS_REGION
@@ -615,6 +626,21 @@ jobs:
 
           envsubst < ../k8s/base/backend/configmap-rds.yaml \
             > /tmp/k8s-rendered/configmap-rds.yaml
+
+          # ── Validate rendered YAML before kubectl sees it ──────────────────
+          # Catches the exact failure class behind kubectl's
+          # "yaml: control characters are not allowed" and dumps the offending
+          # bytes (od -c) so the source of contamination is obvious.
+          for f in /tmp/k8s-rendered/*.yaml; do
+            if grep -qP '[\x00-\x08\x0B\x0C\x0E-\x1F]' "$f"; then
+              echo "ERROR: control characters found in ${f}:"
+              grep -nP '[\x00-\x08\x0B\x0C\x0E-\x1F]' "$f" | head -5
+              echo "--- hex dump (first 40 lines) ---"
+              od -c "$f" | head -40
+              exit 1
+            fi
+          done
+          echo "Rendered manifests contain no control characters."
 
       # Apply the rendered infrastructure-dependent manifests first so the
       # SecretProviderClass CRD instance exists before the Deployment pods
