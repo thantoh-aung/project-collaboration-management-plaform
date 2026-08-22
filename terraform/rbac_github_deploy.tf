@@ -60,9 +60,15 @@ resource "kubernetes_role_binding_v1" "github_deploy_csi_secrets" {
     name      = kubernetes_role_v1.github_deploy_csi_secrets.metadata[0].name
   }
 
+  # WHY kind = Group:
+  #   Assumed-role sessions authenticate under session-scoped usernames
+  #   (arn:aws:sts::...:assumed-role/...), so a User binding to the base role
+  #   ARN never matches. The access entry (iam_github_deploy.tf) assigns this
+  #   stable group to the deploy role; groups are how extra permissions are
+  #   attached to EKS access entries.
   subject {
-    kind      = "User"
-    name      = aws_iam_role.github_actions_deploy.arn
+    kind      = "Group"
+    name      = "github-actions-deploy"
     api_group = "rbac.authorization.k8s.io"
   }
 }

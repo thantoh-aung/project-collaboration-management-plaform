@@ -140,6 +140,14 @@ resource "aws_eks_access_entry" "github_actions_deploy" {
   principal_arn = aws_iam_role.github_actions_deploy.arn
   type          = "STANDARD"
 
+  # WHY a Kubernetes group here:
+  #   The API server authenticates assumed-role sessions under usernames like
+  #   arn:aws:sts::<acct>:assumed-role/<Role>/<session>, so RBAC RoleBindings
+  #   cannot reference the base role ARN as a User. A stable group name lets
+  #   rbac_github_deploy.tf bind extra (namespace-scoped) permissions that
+  #   survive session-name changes. See csi-secret-provider-manager Role.
+  kubernetes_groups = ["github-actions-deploy"]
+
   tags = {
     Project     = var.project_name
     Environment = var.environment
