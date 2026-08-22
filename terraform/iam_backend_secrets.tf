@@ -4,7 +4,7 @@ data "aws_iam_policy_document" "backend_secrets_assume" {
     effect = "Allow"
 
     actions = [
-      "sts:AssumeRole",
+      "sts:AssumeRoleWithWebIdentity",
       "sts:TagSession"
     ]
 

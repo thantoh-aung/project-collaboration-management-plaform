@@ -692,6 +692,14 @@ jobs:
             echo "ERROR: :placeholder tag found in rendered output"
             exit 1
           fi
+          # Fail if any unrendered ${ENV} placeholder survived envsubst --
+          # e.g. a template file accidentally re-included via Kustomize,
+          # which would overwrite the rendered SecretProviderClass/ConfigMap.
+          if echo "${RENDERED}" | grep -q '\${'; then
+            echo "ERROR: unrendered placeholder (\${VAR}) found in rendered output"
+            echo "${RENDERED}" | grep -n '\${' | head -5
+            exit 1
+          fi
           if echo "${RENDERED}" | grep -qE "${ECR_REGISTRY}.*:latest"; then
             echo "ERROR: :latest ECR tag found in rendered output"
             exit 1

@@ -2,8 +2,12 @@ resources:
 - namespace.yaml
 - ingress.yaml
 - backend/serviceaccount.yaml
-- backend/secret-provider-class.yaml
-- backend/configmap-rds.yaml
+# NOTE: backend/secret-provider-class.yaml and backend/configmap-rds.yaml are
+# intentionally NOT listed here. They contain ${ENV} placeholders that must be
+# rendered by envsubst with Terraform outputs BEFORE applying -- including them
+# in Kustomize would overwrite the rendered objects with raw placeholders.
+# They are applied by the CI deploy job ("Apply rendered infrastructure
+# manifests" step) prior to `kubectl apply -k`.
 - backend/deployment.yaml
 - backend/service.yaml
 - backend/configmap-nginx.yaml
