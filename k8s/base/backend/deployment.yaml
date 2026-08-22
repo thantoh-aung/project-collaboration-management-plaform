@@ -55,12 +55,8 @@ spec:
       securityContext:
         fsGroup: 33
 
-      # Ensure image pulls always succeed even if the node previously cached an
-      # older image. Applies to both containers in this pod.
-      # WHY: IfNotPresent (default) would silently use a stale cached image
-      # after a tag is force-pushed. sha-tagged images are immutable so this
-      # only matters during development or disaster recovery.
-      imagePullPolicy: IfNotPresent
+      # NOTE: imagePullPolicy is a CONTAINER-level field (not valid at pod
+      # spec level) -- it is set on each container below.
 
       # ── Init container: copy Laravel app code to shared volume ────────────
       # WHY: The nginx sidecar uses nginx:1.27-alpine which doesn't contain
@@ -71,6 +67,7 @@ spec:
       initContainers:
         - name: init-app
           image: 825555019326.dkr.ecr.ap-southeast-1.amazonaws.com/collabtool/backend:placeholder
+          imagePullPolicy: IfNotPresent
           command: ["cp", "-a", "/var/www/.", "/var/www-shared/"]
           securityContext:
             runAsNonRoot: true
@@ -84,6 +81,7 @@ spec:
         # ── Container 1: PHP-FPM (Laravel) ─────────────────────────────────
         - name: php-fpm
           image: 825555019326.dkr.ecr.ap-southeast-1.amazonaws.com/collabtool/backend:placeholder
+          imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 9000
               name: fpm
@@ -183,6 +181,7 @@ spec:
         # /var/www/public — copied by the init-app initContainer.
         - name: nginx
           image: nginx:1.27-alpine
+          imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 80
               name: http

@@ -72,3 +72,63 @@ resource "kubernetes_role_binding_v1" "github_deploy_csi_secrets" {
     api_group = "rbac.authorization.k8s.io"
   }
 }
+
+# -----------------------------------------------------------------------------
+# Namespace-object access for `kubectl apply -k`
+# -----------------------------------------------------------------------------
+# WHY THIS EXISTS:
+#   The GitOps overlay includes the collabtool Namespace manifest. Once the
+#   namespace exists, every subsequent apply performs a three-way merge that
+#   PATCHES the Namespace object -- a cluster-scoped resource the
+#   AmazonEKSEditPolicy (namespace scope) cannot touch:
+#     namespaces "collabtool" is forbidden ... cannot patch resource
+#     "namespaces" in API group ""
+#
+# LEAST PRIVILEGE:
+#   resourceNames pins this to the single "collabtool" namespace object --
+#   no access to any other namespace. `create` is deliberately NOT granted:
+#   it cannot be restricted by resourceName, and fresh-cluster bootstrap of
+#   the first namespace stays a manual step per the deployment runbook.
+# -----------------------------------------------------------------------------
+resource "kubernetes_cluster_role_v1" "github_deploy_namespace" {
+  metadata {
+    name = "collabtool-namespace-manager"
+
+    labels = {
+      Project     = var.project_name
+      Environment = var.environment
+      ManagedBy   = "Terraform"
+    }
+  }
+
+  rule {
+    api_groups     = [""]
+    resources      = ["namespaces"]
+    resource_names = ["collabtool"]
+    verbs          = ["get", "patch", "update"]
+  }
+}
+
+resource "kubernetes_cluster_role_binding_v1" "github_deploy_namespace" {
+  metadata {
+    name = "github-actions-collabtool-namespace"
+
+    labels = {
+      Project     = var.project_name
+      Environment = var.environment
+      ManagedBy   = "Terraform"
+    }
+  }
+
+  role_ref {
+    api_group = "rbac.authorization.k8s.io"
+    kind      = "ClusterRole"
+    name      = kubernetes_cluster_role_v1.github_deploy_namespace.metadata[0].name
+  }
+
+  subject {
+    kind      = "Group"
+    name      = "github-actions-deploy"
+    api_group = "rbac.authorization.k8s.io"
+  }
+}
