@@ -530,11 +530,18 @@ jobs:
           echo "=== Kubernetes context ==="
           kubectl config current-context
 
-          echo "=== Kubernetes cluster ==="
-          kubectl cluster-info
+          # WHY not `kubectl cluster-info` / `kubectl get nodes` here:
+          #   Both require cluster-scoped RBAC (kube-system service list /
+          #   node list) that the deliberately namespace-scoped deploy role
+          #   does not have — they fail with "Forbidden" and abort the job.
+          #   `kubectl version` proves API-server connectivity without any
+          #   RBAC; `kubectl auth can-i` proves the role can act in the
+          #   collabtool namespace before anything is applied.
+          echo "=== API server connectivity ==="
+          kubectl version
 
-          echo "=== Nodes ==="
-          kubectl get nodes
+          echo "=== Namespace RBAC check ==="
+          kubectl auth can-i create deployments -n "${{ env.K8S_NAMESPACE }}"
 
       # ── Install Terraform (to read outputs) ────────────────────────────────
       # WHY install Terraform in the deploy job?
@@ -707,12 +714,8 @@ jobs:
           echo "=== Kubernetes context ==="
           kubectl config current-context
 
-          echo "=== Kubernetes cluster ==="
-          kubectl cluster-info
-
-          echo "=== Nodes ==="
-          kubectl get nodes
-
+          # NOTE: cluster-info / get nodes are intentionally omitted — they
+          # need cluster-scoped RBAC the deploy role does not have.
           echo "=== Pod status ==="
           kubectl get pods -n ${{ env.K8S_NAMESPACE }} -o wide
 
