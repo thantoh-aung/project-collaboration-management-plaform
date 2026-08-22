@@ -485,19 +485,56 @@ jobs:
           version: v1.31.0
 
       # ── Install Kustomize ──────────────────────────────────────────────────
+      # WHY curl instead of imranismail/setup-kustomize@v2:
+      #   That action resolves versions through the GitHub Releases API at run
+      #   time and fails with "Could not satisfy version range ... Not Found"
+      #   when the lookup breaks (observed in CI). A direct, pinned download
+      #   from the upstream release URL has no such dependency.
+      # Installed to $RUNNER_TEMP/bin and added to GITHUB_PATH — no sudo needed.
       - name: Install Kustomize
-        uses: imranismail/setup-kustomize@v2
-        with:
-          kustomize-version: v5.4.2
+        run: |
+          KUSTOMIZE_VERSION=v5.4.2
+          curl -fsSL \
+            "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2F${KUSTOMIZE_VERSION}/kustomize_${KUSTOMIZE_VERSION}_linux_amd64.tar.gz" \
+            --output /tmp/kustomize.tar.gz
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf /tmp/kustomize.tar.gz -C "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          kustomize version
 
       # ── Configure kubeconfig ───────────────────────────────────────────────
-      # aws eks update-kubeconfig writes ~/.kube/config using the cluster
-      # endpoint and CA data fetched via eks:DescribeCluster.
+      # WHY explicit KUBECONFIG path ($RUNNER_TEMP/kubeconfig):
+      #   Writing to a predictable path under $RUNNER_TEMP (ephemeral, job-scoped)
+      #   avoids any stale or absent ~/.kube/config. Writing the path to
+      #   $GITHUB_ENV makes KUBECONFIG available to every subsequent step in
+      #   this job without needing an explicit `export` in each step's shell.
+      #
+      # WHY verify immediately after setup:
+      #   Catches OIDC/IAM auth failures with a clear, actionable error message
+      #   right here, instead of a confusing "localhost:8080 connection refused"
+      #   several steps later. kubectl get nodes confirms the runner can reach
+      #   the EKS API server before any application kubectl commands are attempted.
       - name: Configure kubeconfig
         run: |
+          export KUBECONFIG="$RUNNER_TEMP/kubeconfig"
+          echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig" >> "$GITHUB_ENV"
+
           aws eks update-kubeconfig \
-            --name ${{ env.EKS_CLUSTER_NAME }} \
-            --region ${{ env.AWS_REGION }}
+            --name "${{ env.EKS_CLUSTER_NAME }}" \
+            --region "${{ env.AWS_REGION }}" \
+            --kubeconfig "$KUBECONFIG"
+
+          echo "=== AWS identity ==="
+          aws sts get-caller-identity
+
+          echo "=== Kubernetes context ==="
+          kubectl config current-context
+
+          echo "=== Kubernetes cluster ==="
+          kubectl cluster-info
+
+          echo "=== Nodes ==="
+          kubectl get nodes
 
       # ── Install Terraform (to read outputs) ────────────────────────────────
       # WHY install Terraform in the deploy job?
@@ -654,11 +691,35 @@ jobs:
             --timeout=300s
 
       # ── Deployment summary ─────────────────────────────────────────────────
+      # Runs even on failure (if: always()) to capture the cluster state for
+      # post-run triage. KUBECONFIG is available via $GITHUB_ENV (set in the
+      # Configure kubeconfig step above), so this step reaches the EKS cluster
+      # regardless of which subsequent step may have failed.
+      # NOTE: kubectl/aws outputs are safe to print — no secrets are exposed.
+      #   aws sts get-caller-identity shows the assumed role ARN only.
+      #   kubeconfig contents are NOT printed.
       - name: Print deployment summary
         if: always()
         run: |
+          echo "=== AWS identity ==="
+          aws sts get-caller-identity
+
+          echo "=== Kubernetes context ==="
+          kubectl config current-context
+
+          echo "=== Kubernetes cluster ==="
+          kubectl cluster-info
+
+          echo "=== Nodes ==="
+          kubectl get nodes
+
           echo "=== Pod status ==="
           kubectl get pods -n ${{ env.K8S_NAMESPACE }} -o wide
+
+          echo ""
+          echo "=== Services ==="
+          kubectl get svc -n ${{ env.K8S_NAMESPACE }}
+
           echo ""
           echo "=== Ingress ==="
           kubectl get ingress -n ${{ env.K8S_NAMESPACE }}
