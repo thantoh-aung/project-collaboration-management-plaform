@@ -73,6 +73,37 @@ data "aws_iam_policy_document" "github_actions_deploy_eks" {
       "arn:aws:eks:${var.aws_region}:${data.aws_caller_identity.current.account_id}:cluster/${module.eks.cluster_name}"
     ]
   }
+
+  # -------------------------------------------------------------------------
+  # Read-only access to the Terraform state bucket.
+  # WHY: the deploy job runs `terraform output` to hand rds_secret_arn and
+  #   rds_endpoint from Terraform (platform) to the K8s manifests (GitOps).
+  # Read-only on purpose: CI never writes state; applies happen locally.
+  # The lockfile (.tflock) is included so `init` does not error if it inspects
+  # locking metadata.
+  # -------------------------------------------------------------------------
+  statement {
+    sid    = "AllowTerraformStateRead"
+    effect = "Allow"
+    actions = [
+      "s3:ListBucket",
+      "s3:GetBucketLocation"
+    ]
+    resources = [
+      "arn:aws:s3:::collabtool-tfstate-825555019326"
+    ]
+  }
+
+  statement {
+    sid    = "AllowTerraformStateReadObject"
+    effect = "Allow"
+    actions = [
+      "s3:GetObject"
+    ]
+    resources = [
+      "arn:aws:s3:::collabtool-tfstate-825555019326/collabtool/*"
+    ]
+  }
 }
 
 resource "aws_iam_policy" "github_actions_deploy_eks" {

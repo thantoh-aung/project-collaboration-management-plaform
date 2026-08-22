@@ -563,11 +563,14 @@ jobs:
 
       - name: Terraform init (read-only, for outputs)
         working-directory: terraform
-        run: terraform init -input=false -backend=false || terraform init -input=false
-        # WHY -backend=false first?
-        #   If you use local state (terraform.tfstate in the repo), -backend=false
-        #   skips S3/remote initialisation. If you use remote state (recommended
-        #   for teams), remove -backend=false so Terraform can read the state file.
+        run: terraform init -input=false
+        # WHY no -backend=false:
+        #   State lives in the S3 backend (versions.tf). Skipping backend init
+        #   would leave `terraform output` reading an empty local state, which
+        #   makes it print its "No outputs found" warning into stdout — that
+        #   warning text then got envsubst'ed into the K8s manifests and broke
+        #   kubectl YAML parsing. With the backend initialized, outputs come
+        #   from the real shared state.
 
       # ── Inject Terraform outputs into K8s templates ────────────────────────
       # WHY envsubst instead of Kustomize replacements?
