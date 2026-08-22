@@ -60,7 +60,10 @@ resource "helm_release" "secrets_store_csi_driver_aws" {
 
   repository = "https://aws.github.io/secrets-store-csi-driver-provider-aws"
   chart      = "secrets-store-csi-driver-provider-aws"
-  version    = "0.3.10"
+  # WHY >= 0.3.11: EKS Pod Identity support was added in chart 0.3.11
+  # (provider PRs #416/#427, AWS blog Feb 2025). 0.3.10 predates it, forcing
+  # IRSA auth even when the SecretProviderClass sets usePodIdentity.
+  version    = "0.3.11"
 
   depends_on = [
     helm_release.secrets_store_csi_driver
