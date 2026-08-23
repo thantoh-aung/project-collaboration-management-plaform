@@ -90,8 +90,13 @@ spec:
             allowPrivilegeEscalation: false
             capabilities:
               drop: ["ALL"]
-            # WHY false: Laravel needs write access to storage/ and bootstrap/
-            # cache/. The entrypoint.sh pre-creates these and chowns them.
+              # WHY add these three: the entrypoint runs as root and MUST
+              # chown volumes (CAP_CHOWN) then su-exec down to www-data
+              # (CAP_SETUID + CAP_SETGID). drop-ALL alone made those syscalls
+              # fail with EPERM -> CrashLoopBackOff.
+              # WHY false: Laravel needs write access to storage/ and bootstrap/
+              # cache/. The entrypoint.sh pre-creates these and chowns them.
+              add: ["CHOWN", "SETUID", "SETGID"]
             readOnlyRootFilesystem: false
 
           # ── Environment sources ─────────────────────────────────────────

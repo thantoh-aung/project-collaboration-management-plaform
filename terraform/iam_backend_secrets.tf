@@ -3,8 +3,13 @@ data "aws_iam_policy_document" "backend_secrets_assume" {
     sid    = "AllowEksPodIdentity"
     effect = "Allow"
 
+    # NOTE: EKS Pod Identity requires sts:AssumeRole (EKS assumes the role as
+    # the pods.eks.amazonaws.com service principal) PLUS sts:TagSession.
+    # Do NOT switch to sts:AssumeRoleWithWebIdentity -- that is the IRSA
+    # action and breaks credential exchange (proven working pattern:
+    # data.aws_iam_policy_document.lb_assume in iam.tf).
     actions = [
-      "sts:AssumeRoleWithWebIdentity",
+      "sts:AssumeRole",
       "sts:TagSession"
     ]
 
