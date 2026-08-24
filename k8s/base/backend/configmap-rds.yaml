@@ -45,6 +45,8 @@ data:
   # `rds_endpoint` is the hostname-only attribute (no :5432 suffix).
   DB_HOST: "${DB_HOST}"
   DB_PORT: "5432"
-  DB_NAME: "collabtool"
+  # WHY DB_DATABASE not DB_NAME: Laravel reads DB_DATABASE (config/database.php).
+  # A previous version used DB_NAME which Laravel ignores entirely.
+  DB_DATABASE: "collabtool"
   # Tell Laravel to use the PostgreSQL driver (default is mysql).
   DB_CONNECTION: "pgsql"

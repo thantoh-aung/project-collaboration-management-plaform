@@ -17,6 +17,7 @@ mkdir -p \
     storage/framework/sessions \
     storage/framework/views \
     storage/framework/cache/data \
+    storage/logs \
     bootstrap/cache
 
 echo "[entrypoint] Fixing ownership on storage, cache, and vendor..."

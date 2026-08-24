@@ -117,7 +117,7 @@ spec:
                 optional: true
 
             - configMapRef:
-                # DB_HOST, DB_PORT, DB_NAME, DB_CONNECTION
+                # DB_HOST, DB_PORT, DB_DATABASE, DB_CONNECTION
                 # Created by the CI/CD deploy job via envsubst + terraform output
                 name: rds-connection-info
 
